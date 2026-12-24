@@ -1,0 +1,164 @@
+openapi: 3.0.3
+info:
+  title: CARTATI - Authentification (user-service)
+  version: 1.0.0
+  description: >
+    Endpoints du socle modifiés ou ajoutés pour remplacer l'en-tête X-User-Id.
+    Les endpoints /api/users gardent leur forme actuelle, avec le jeton à la place de X-User-Id.
+  license:
+    name: Projet pédagogique
+servers:
+  - url: http://localhost:8081
+    description: Environnement local
+security: []
+tags:
+  - name: Authentification
+
+paths:
+  /api/auth/login:
+    post:
+      tags: [Authentification]
+      operationId: login
+      summary: Se connecter
+      description: >
+        Remplace la version 0. Les champs du socle sont conservés, le jeton est ajouté.
+        Le compte est bloqué après 5 échecs consécutifs. Message identique pour un numéro inconnu.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Réponse métier
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/Forbidden'
+  /api/auth/service-token:
+    post:
+      tags: [Authentification]
+      operationId: serviceToken
+      summary: Obtenir un jeton de service
+      description: >
+        Réservé aux services, non exposé par la gateway. Le jeton dure 5 minutes et vise une seule audience.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceTokenRequest'
+      responses:
+        '200':
+          description: Réponse métier
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/Forbidden'
+  /.well-known/jwks.json:
+    get:
+      tags: [Authentification]
+      operationId: jwks
+      summary: Clés publiques de signature
+      description: >
+        Chaque service vérifie les jetons localement avec ces clés, sans appeler user-service à chaque requête.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Clés publiques au format JWKS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Jwks'
+
+components:
+  schemas:
+    LoginRequest:
+      type: object
+      required: [phoneNumber, password]
+      properties:
+        phoneNumber:
+          type: string
+          example: '0600000000'
+        password:
+          type: string
+          format: password
+
+    LoginResponse:
+      type: object
+      required: [userId, role, passwordChangeRequired, accessToken, tokenType, expiresIn]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [ADMIN, AGENT, CLIENT, COMMERCANT, ENSEIGNANT]
+        passwordChangeRequired:
+          type: boolean
+          description: Si true, le jeton ne permet que de changer le mot de passe.
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          enum: [Bearer]
+        expiresIn:
+          type: integer
+          description: Durée en secondes.
+          example: 1800
+
+    ServiceTokenRequest:
+      type: object
+      additionalProperties: false
+      required: [clientId, clientSecret, audience]
+      properties:
+        clientId:
+          type: string
+          enum: [acquirer-service, switch-service, issuer-service]
+        clientSecret:
+          type: string
+          format: password
+        audience:
+          type: string
+          enum: [switch-service, issuer-service, tokenization-service]
+
+    TokenResponse:
+      type: object
+      required: [accessToken, tokenType, expiresIn]
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          enum: [Bearer]
+        expiresIn:
+          type: integer
+          example: 300
+
+    Jwks:
+      type: object
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          items:
+            type: object
+            additionalProperties: true

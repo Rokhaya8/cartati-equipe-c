@@ -1,0 +1,105 @@
+openapi: 3.0.3
+info:
+  title: CARTATI - Compensation (C vers B)
+  version: 1.0.0
+  description: >
+    Téléchargement du fichier de compensation par la banque émettrice.
+    Seul le service issuer-service est autorisé. Format du fichier dans EVENEMENTS.md.
+  license:
+    name: Projet pédagogique
+servers:
+  - url: http://localhost:8090
+    description: Environnement local
+security:
+  - serviceToken: []
+tags:
+  - name: Compensation
+
+paths:
+  /internal/clearing-files/{fileId}:
+    get:
+      tags: [Compensation]
+      operationId: downloadClearingFile
+      summary: Télécharger un fichier de compensation
+      description: >
+        Le contenu ne change jamais une fois publié. C vérifie son empreinte SHA-256 avant import.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CorrelationId'
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Fichier CSV en UTF-8, séparateur point-virgule
+          headers:
+            X-Content-SHA256:
+              required: true
+              schema:
+                type: string
+                pattern: '^[a-f0-9]{64}$'
+          content:
+            text/csv:
+              schema:
+                type: string
+        '401':
+          $ref: 'common.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFound'
+  /internal/clearing-files:
+    get:
+      tags: [Compensation]
+      operationId: listClearingFiles
+      summary: Lister les fichiers d'une journée
+      description: >
+        Rattrapage si l'événement RabbitMQ a été perdu.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CorrelationId'
+        - name: clearingDate
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Fichiers de la journée
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ClearingFile'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/Forbidden'
+
+components:
+  securitySchemes:
+    serviceToken:
+      $ref: 'common.yaml#/components/securitySchemes/serviceToken'
+
+  schemas:
+    ClearingFile:
+      type: object
+      required: [fileId, clearingDate, lineCount, sha256]
+      properties:
+        fileId:
+          type: string
+          format: uuid
+        clearingDate:
+          type: string
+          format: date
+        lineCount:
+          type: integer
+          minimum: 0
+        sha256:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
