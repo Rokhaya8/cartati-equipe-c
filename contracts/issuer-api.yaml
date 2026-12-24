@@ -1,0 +1,221 @@
+openapi: 3.0.3
+info:
+  title: CARTATI - Émetteur (B vers C)
+  version: 1.1.0
+  description: >
+    Appels internes du switch vers la banque émettrice. Non exposés par la gateway.
+    Seul le service switch-service est autorisé.
+  license:
+    name: Projet pédagogique
+servers:
+  - url: http://localhost:8082
+    description: Environnement local
+security:
+  - serviceToken: []
+tags:
+  - name: Emetteur
+
+paths:
+  /internal/authentications:
+    post:
+      tags: [Emetteur]
+      operationId: createAuthentication
+      summary: Vérifier la carte et envoyer un OTP
+      description: >
+        C contrôle numéro, CVV, expiration et blocage avant d'envoyer un code.
+        Le client saisit le code sur la page de sa banque, jamais chez le commerçant.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'common.yaml#/components/schemas/AuthenticationRequest'
+      responses:
+        '200':
+          description: Réponse métier
+          content:
+            application/json:
+              schema:
+                $ref: 'common.yaml#/components/schemas/AuthenticationResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/Forbidden'
+        '409':
+          $ref: 'common.yaml#/components/responses/Conflict'
+  /internal/authorizations:
+    post:
+      tags: [Emetteur]
+      operationId: decideAuthorization
+      summary: Décider l'autorisation et réserver le montant
+      description: >
+        Contrôles : carte valide, non bloquée, non expirée, OTP validé si EN_LIGNE, plafond, solde.
+        Réservation et enregistrement de la réponse dans la même transaction de base de données.
+        Idempotent sur transactionId grâce à une contrainte UNIQUE.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthorizationRequest'
+      responses:
+        '200':
+          description: Réponse métier
+          content:
+            application/json:
+              schema:
+                $ref: 'common.yaml#/components/schemas/AuthorizationResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/Forbidden'
+        '409':
+          $ref: 'common.yaml#/components/responses/Conflict'
+  /internal/cancellations:
+    post:
+      tags: [Emetteur]
+      operationId: cancelAuthorization
+      summary: Annuler (reversal) et libérer la réservation
+      description: >
+        Idempotent. B peut la renvoyer autant de fois que nécessaire.
+        Un identifiant inconnu est mémorisé comme ANNULEE : la demande tardive ne réservera rien.
+        409 si la transaction est déjà CAPTUREE.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'common.yaml#/components/schemas/CancellationRequest'
+      responses:
+        '200':
+          description: Réponse métier
+          content:
+            application/json:
+              schema:
+                $ref: 'common.yaml#/components/schemas/CancellationResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/Forbidden'
+        '409':
+          $ref: 'common.yaml#/components/responses/Conflict'
+  /internal/captures:
+    post:
+      tags: [Emetteur]
+      operationId: captureAuthorization
+      summary: Débiter définitivement le montant réservé
+      description: >
+        Idempotent sur transactionId. clearingDate est obligatoire ici.
+        La validité de la carte n'est pas recontrôlée.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'common.yaml#/components/schemas/CaptureRequest'
+      responses:
+        '200':
+          description: Réponse métier
+          content:
+            application/json:
+              schema:
+                $ref: 'common.yaml#/components/schemas/CaptureResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'common.yaml#/components/responses/Conflict'
+        '422':
+          $ref: 'common.yaml#/components/responses/Unprocessable'
+  /internal/refunds:
+    post:
+      tags: [Emetteur]
+      operationId: refundCapture
+      summary: Créditer un remboursement
+      description: >
+        Idempotent sur refundId. clearingDate est obligatoire ici.
+        Accepté même si la carte est expirée ou bloquée : l'argent va au compte rattaché.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'common.yaml#/components/schemas/RefundRequest'
+      responses:
+        '200':
+          description: Réponse métier
+          content:
+            application/json:
+              schema:
+                $ref: 'common.yaml#/components/schemas/RefundResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'common.yaml#/components/responses/Conflict'
+        '422':
+          $ref: 'common.yaml#/components/responses/Unprocessable'
+
+components:
+  securitySchemes:
+    serviceToken:
+      $ref: 'common.yaml#/components/securitySchemes/serviceToken'
+
+  schemas:
+    AuthorizationRequest:
+      type: object
+      additionalProperties: false
+      required: [transactionId, amount, currency, channel, merchant, payment, requestedAt]
+      properties:
+        transactionId:
+          $ref: 'common.yaml#/components/schemas/TransactionId'
+        amount:
+          $ref: 'common.yaml#/components/schemas/Amount'
+        currency:
+          $ref: 'common.yaml#/components/schemas/Currency'
+        channel:
+          $ref: 'common.yaml#/components/schemas/Channel'
+        merchant:
+          $ref: 'common.yaml#/components/schemas/Merchant'
+        payment:
+          description: >
+            B a déjà converti le jeton du portefeuille en vrai numéro. C accepte PORTEFEUILLE seulement
+            si cette carte est bien dans un téléphone, sinon CARTE_BLOQUEE.
+          oneOf:
+            - $ref: 'common.yaml#/components/schemas/CardPayment'
+            - $ref: 'common.yaml#/components/schemas/AuthenticatedPayment'
+            - $ref: 'common.yaml#/components/schemas/ResolvedWalletPayment'
+          discriminator:
+            propertyName: type
+            mapping:
+              CARTE: 'common.yaml#/components/schemas/CardPayment'
+              AUTHENTIFICATION: 'common.yaml#/components/schemas/AuthenticatedPayment'
+              PORTEFEUILLE: 'common.yaml#/components/schemas/ResolvedWalletPayment'
+        requestedAt:
+          $ref: 'common.yaml#/components/schemas/Timestamp'

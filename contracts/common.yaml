@@ -1,0 +1,445 @@
+openapi: 3.0.3
+info:
+  title: CARTATI - Schémas communs
+  version: 1.1.0
+  description: >
+    Types partagés par tous les contrats entre équipes. Ce fichier ne décrit aucun endpoint.
+    Noms de champs en anglais, comme dans le socle ; statuts et codes de refus en français,
+    comme dans le cahier des charges.
+  license:
+    name: Projet pédagogique
+servers:
+  - url: http://localhost
+paths: {}
+
+components:
+  securitySchemes:
+    serviceToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >
+        Jeton de service signé RS256, obtenu auprès de user-service (POST /api/auth/service-token).
+        Le service appelé vérifie la signature, l'expiration, l'audience et l'émetteur de l'appel (sub).
+
+  parameters:
+    CorrelationId:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      description: Identifiant de corrélation du socle, propagé d'un service à l'autre.
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9-]{1,64}$'
+    TransactionId:
+      name: transactionId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/TransactionId'
+
+  schemas:
+    TransactionId:
+      type: string
+      format: uuid
+      description: Généré par l'équipe A, transmis inchangé jusqu'à l'équipe C, présent dans tous les logs.
+      example: 7f3a1c52-2f0e-4b6d-9f57-0c1f5a4e8d21
+
+    Amount:
+      type: integer
+      format: int64
+      minimum: 1
+      maximum: 100000000
+      description: >
+        Montant en centimes, entier strict. 199,90 DH s'écrit 19990.
+        Un nombre décimal doit être rejeté avec 400, jamais tronqué.
+      example: 19990
+
+    Currency:
+      type: string
+      enum: [MAD]
+      example: MAD
+
+    Timestamp:
+      type: string
+      format: date-time
+      description: ISO 8601 en UTC, suffixe Z obligatoire.
+      example: '2026-12-22T14:00:00Z'
+
+    MaskedPan:
+      type: string
+      pattern: '^[0-9]{6}\*{6}[0-9]{4}$'
+      description: Six premiers et quatre derniers chiffres seulement.
+      example: 999901******0011
+
+    TransactionStatus:
+      type: string
+      enum: [EN_ATTENTE, AUTORISEE, REFUSEE, ANNULEE, CAPTUREE, REMBOURSEE]
+
+    RefusalCode:
+      type: string
+      enum:
+        - SOLDE_INSUFFISANT
+        - CARTE_BLOQUEE
+        - CARTE_EXPIREE
+        - PLAFOND_DEPASSE
+        - OTP_INVALIDE
+        - SUSPICION_FRAUDE
+        - BANQUE_INDISPONIBLE
+        - CARTE_INVALIDE
+      description: >
+        Les sept premiers codes viennent du cahier des charges. CARTE_INVALIDE est une proposition :
+        numéro inconnu, CVV faux ou BIN sans banque (voir HYPOTHESES.md, H8).
+
+    Channel:
+      type: string
+      enum: [EN_LIGNE, TERMINAL]
+      description: EN_LIGNE impose une validation OTP. TERMINAL n'en demande pas.
+
+    Merchant:
+      type: object
+      additionalProperties: false
+      required: [merchantId, name, country]
+      properties:
+        merchantId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: Boutique Maroua
+        country:
+          type: string
+          pattern: '^[A-Z]{2}$'
+          description: Code ISO 3166-1 alpha-2, utilisé par la règle « pays incohérent ».
+          example: MA
+
+    CardPayment:
+      type: object
+      additionalProperties: false
+      required: [type, pan, expiry, cvv]
+      description: Carte saisie. Ces trois champs ne sont jamais journalisés ni stockés par A et B.
+      properties:
+        type:
+          type: string
+          enum: [CARTE]
+        pan:
+          type: string
+          pattern: '^[0-9]{16}$'
+        expiry:
+          type: string
+          pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$'
+          example: 2029-05
+        cvv:
+          type: string
+          pattern: '^[0-9]{3}$'
+
+    AuthenticatedPayment:
+      type: object
+      additionalProperties: false
+      required: [type, authenticationId]
+      description: >
+        Paiement en ligne déjà passé par l'étape OTP. La carte n'est pas renvoyée :
+        C la retrouve grâce à cet identifiant.
+      properties:
+        type:
+          type: string
+          enum: [AUTHENTIFICATION]
+        authenticationId:
+          type: string
+          format: uuid
+
+    WalletPayment:
+      type: object
+      additionalProperties: false
+      required: [type, token, cryptogram, counter, generatedAt]
+      description: Contenu du QR code du portefeuille mobile. Le vrai numéro n'y figure jamais.
+      properties:
+        type:
+          type: string
+          enum: [JETON]
+        token:
+          type: string
+          pattern: '^tok_[A-Za-z0-9]{24}$'
+        cryptogram:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+          description: >
+            HMAC-SHA256 en hexadécimal, calculé par le téléphone avec deviceKey sur le texte
+            « token|counter|generatedAt en millisecondes depuis 1970 ». Valable une seule fois, pendant 60 secondes.
+        counter:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Numéro du code, augmenté de 1 à chaque affichage. Il empêche le rejeu.
+        generatedAt:
+          $ref: '#/components/schemas/Timestamp'
+
+    ResolvedWalletPayment:
+      type: object
+      additionalProperties: false
+      required: [type, pan, expiry]
+      description: Envoyé par B à C après vérification du cryptogramme. Il n'y a pas de CVV.
+      properties:
+        type:
+          type: string
+          enum: [PORTEFEUILLE]
+        pan:
+          type: string
+          pattern: '^[0-9]{16}$'
+        expiry:
+          type: string
+          pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$'
+
+    AuthenticationRequest:
+      type: object
+      additionalProperties: false
+      required: [transactionId, amount, currency, merchant, card, requestedAt]
+      properties:
+        transactionId:
+          $ref: '#/components/schemas/TransactionId'
+        amount:
+          $ref: '#/components/schemas/Amount'
+        currency:
+          $ref: '#/components/schemas/Currency'
+        merchant:
+          $ref: '#/components/schemas/Merchant'
+        card:
+          $ref: '#/components/schemas/CardPayment'
+        requestedAt:
+          $ref: '#/components/schemas/Timestamp'
+
+    AuthenticationResponse:
+      type: object
+      required: [transactionId, status]
+      properties:
+        transactionId:
+          $ref: '#/components/schemas/TransactionId'
+        status:
+          type: string
+          enum: [OTP_REQUIS, REFUSEE]
+        authenticationId:
+          type: string
+          format: uuid
+          description: Présent si OTP_REQUIS.
+        expiresAt:
+          allOf:
+            - $ref: '#/components/schemas/Timestamp'
+          description: Présent si OTP_REQUIS.
+        maskedPan:
+          $ref: '#/components/schemas/MaskedPan'
+        refusalCode:
+          allOf:
+            - $ref: '#/components/schemas/RefusalCode'
+          description: Présent si REFUSEE.
+
+    AuthorizationResponse:
+      type: object
+      required: [transactionId, status, decidedAt]
+      properties:
+        transactionId:
+          $ref: '#/components/schemas/TransactionId'
+        status:
+          type: string
+          enum: [AUTORISEE, REFUSEE, ANNULEE]
+          description: ANNULEE quand une annulation est arrivée avant la demande.
+        refusalCode:
+          allOf:
+            - $ref: '#/components/schemas/RefusalCode'
+          description: Présent si et seulement si REFUSEE.
+        authorizationCode:
+          type: string
+          pattern: '^[A-Z0-9]{6}$'
+          description: Présent si et seulement si AUTORISEE.
+        maskedPan:
+          $ref: '#/components/schemas/MaskedPan'
+        decidedAt:
+          $ref: '#/components/schemas/Timestamp'
+
+    CancellationRequest:
+      type: object
+      additionalProperties: false
+      required: [transactionId, reason, requestedAt]
+      properties:
+        transactionId:
+          $ref: '#/components/schemas/TransactionId'
+        reason:
+          type: string
+          enum: [TIMEOUT, COMMERCANT, ABANDON_CLIENT]
+        requestedAt:
+          $ref: '#/components/schemas/Timestamp'
+
+    CancellationResponse:
+      type: object
+      required: [transactionId, status, transactionKnown]
+      properties:
+        transactionId:
+          $ref: '#/components/schemas/TransactionId'
+        status:
+          type: string
+          enum: [EN_ATTENTE, ANNULEE, REFUSEE]
+          description: >
+            ANNULEE, annulation effective. REFUSEE, la transaction avait déjà été refusée :
+            il n'y avait rien à libérer. EN_ATTENTE, uniquement de B vers A, quand le reversal
+            vers C n'est pas encore confirmé.
+        refusalCode:
+          $ref: '#/components/schemas/RefusalCode'
+        transactionKnown:
+          type: boolean
+          description: >
+            false si l'annulation est arrivée avant la demande. L'identifiant est alors
+            mémorisé comme annulé, et la demande tardive ne réservera rien.
+
+    CaptureRequest:
+      type: object
+      additionalProperties: false
+      required: [transactionId, amount, currency, requestedAt]
+      properties:
+        transactionId:
+          $ref: '#/components/schemas/TransactionId'
+        amount:
+          allOf:
+            - $ref: '#/components/schemas/Amount'
+          description: Doit être égal au montant autorisé (pas de capture partielle).
+        currency:
+          $ref: '#/components/schemas/Currency'
+        clearingDate:
+          type: string
+          format: date
+          description: >
+            Journée de compensation, fixée par B et transmise à C. Obligatoire de B vers C,
+            absente de A vers B.
+        requestedAt:
+          $ref: '#/components/schemas/Timestamp'
+
+    CaptureResponse:
+      type: object
+      required: [transactionId, status, clearingDate]
+      properties:
+        transactionId:
+          $ref: '#/components/schemas/TransactionId'
+        status:
+          type: string
+          enum: [CAPTUREE, REMBOURSEE]
+          description: REMBOURSEE seulement si une capture est rejouée après un remboursement total.
+        clearingDate:
+          type: string
+          format: date
+
+    RefundRequest:
+      type: object
+      additionalProperties: false
+      required: [refundId, transactionId, amount, currency, requestedAt]
+      properties:
+        refundId:
+          type: string
+          format: uuid
+          description: Généré par A, un par remboursement. C'est la clé d'idempotence.
+        transactionId:
+          $ref: '#/components/schemas/TransactionId'
+        amount:
+          $ref: '#/components/schemas/Amount'
+        currency:
+          $ref: '#/components/schemas/Currency'
+        clearingDate:
+          type: string
+          format: date
+          description: Obligatoire de B vers C, absente de A vers B.
+        requestedAt:
+          $ref: '#/components/schemas/Timestamp'
+
+    RefundResponse:
+      type: object
+      required: [refundId, transactionId, transactionStatus, refundedTotal, clearingDate]
+      properties:
+        refundId:
+          type: string
+          format: uuid
+        transactionId:
+          $ref: '#/components/schemas/TransactionId'
+        transactionStatus:
+          type: string
+          enum: [CAPTUREE, REMBOURSEE]
+          description: Reste CAPTUREE tant que le remboursement est partiel.
+        refundedTotal:
+          allOf:
+            - $ref: '#/components/schemas/Amount'
+          description: Cumul remboursé, celui-ci compris.
+        clearingDate:
+          type: string
+          format: date
+
+    Problem:
+      type: object
+      description: Format d'erreur du socle (RFC 7807), avec un champ code stable.
+      required: [title, status, code]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          enum:
+            - VALIDATION_ERROR
+            - MALFORMED_REQUEST
+            - UNAUTHENTICATED
+            - FORBIDDEN_OPERATION
+            - UNKNOWN_TRANSACTION
+            - UNKNOWN_RESOURCE
+            - IDEMPOTENCY_CONFLICT
+            - INVALID_TRANSITION
+            - AMOUNT_MISMATCH
+            - REFUND_LIMIT_EXCEEDED
+            - INTERNAL_ERROR
+        errors:
+          type: object
+          additionalProperties:
+            type: string
+
+  responses:
+    BadRequest:
+      description: Message non conforme au contrat (dont montant décimal). Aucun effet.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Jeton absent, expiré ou invalide.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: Jeton valide, mais ce service n'a pas le droit d'appeler cet endpoint.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Ressource ou transaction inconnue.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: >
+        Même identifiant avec un contenu différent (IDEMPOTENCY_CONFLICT) ou
+        transition de statut interdite (INVALID_TRANSITION).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unprocessable:
+      description: Règle de montant non respectée (AMOUNT_MISMATCH, REFUND_LIMIT_EXCEEDED).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'

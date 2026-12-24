@@ -1,0 +1,318 @@
+openapi: 3.0.3
+info:
+  title: CARTATI - Switch (A vers B)
+  version: 1.1.0
+  description: >
+    Appels internes de l'équipe A vers le switch. Non exposés par la gateway.
+    Seul le service acquirer-service est autorisé.
+  license:
+    name: Projet pédagogique
+servers:
+  - url: http://localhost:8090
+    description: Environnement local
+security:
+  - serviceToken: []
+tags:
+  - name: Switch
+
+paths:
+  /internal/authentications:
+    post:
+      tags: [Switch]
+      operationId: requestAuthentication
+      summary: Démarrer un paiement en ligne (étape OTP)
+      description: >
+        B journalise la transaction en EN_ATTENTE, route selon le BIN et transmet à C.
+        C'est la seule fois où la carte circule pour un paiement en ligne.
+        Aucun mouvement d'argent : si C ne répond pas, la réponse est REFUSEE / BANQUE_INDISPONIBLE.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'common.yaml#/components/schemas/AuthenticationRequest'
+      responses:
+        '200':
+          description: Réponse métier
+          content:
+            application/json:
+              schema:
+                $ref: 'common.yaml#/components/schemas/AuthenticationResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/Forbidden'
+        '409':
+          $ref: 'common.yaml#/components/responses/Conflict'
+  /internal/authorizations:
+    post:
+      tags: [Switch]
+      operationId: authorize
+      summary: Demander l'autorisation
+      description: >
+        Un refus métier est une réponse 200 avec status REFUSEE, jamais une erreur HTTP.
+        Idempotent sur transactionId. La même demande reçoit la même réponse.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthorizationRequest'
+      responses:
+        '200':
+          description: Réponse métier
+          content:
+            application/json:
+              schema:
+                $ref: 'common.yaml#/components/schemas/AuthorizationResponse'
+        '202':
+          description: >
+            Résultat inconnu (timeout vers C). Un reversal est en cours. A garde EN_ATTENTE et interroge GET /internal/transactions/{transactionId}.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PendingResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/Forbidden'
+        '409':
+          $ref: 'common.yaml#/components/responses/Conflict'
+  /internal/cancellations:
+    post:
+      tags: [Switch]
+      operationId: cancel
+      summary: Annuler avant capture
+      description: >
+        Accepte un identifiant inconnu et le mémorise comme annulé.
+        Refusé avec 409 si la transaction est déjà capturée : il faut alors rembourser.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'common.yaml#/components/schemas/CancellationRequest'
+      responses:
+        '200':
+          description: Réponse métier
+          content:
+            application/json:
+              schema:
+                $ref: 'common.yaml#/components/schemas/CancellationResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/Forbidden'
+        '409':
+          $ref: 'common.yaml#/components/responses/Conflict'
+  /internal/captures:
+    post:
+      tags: [Switch]
+      operationId: capture
+      summary: Capturer une transaction autorisée
+      description: >
+        Idempotent sur transactionId. B fixe la journée de compensation.
+        Sans réponse de C, B renvoie la capture jusqu'à confirmation.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'common.yaml#/components/schemas/CaptureRequest'
+      responses:
+        '200':
+          description: Réponse métier
+          content:
+            application/json:
+              schema:
+                $ref: 'common.yaml#/components/schemas/CaptureResponse'
+        '202':
+          description: >
+            Capture enregistrée par B, confirmation de C en attente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PendingResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'common.yaml#/components/responses/Conflict'
+        '422':
+          $ref: 'common.yaml#/components/responses/Unprocessable'
+  /internal/refunds:
+    post:
+      tags: [Switch]
+      operationId: refund
+      summary: Rembourser une transaction capturée
+      description: >
+        Total ou partiel. Idempotent sur refundId.
+        Le cumul des remboursements ne dépasse jamais le montant capturé.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'common.yaml#/components/schemas/RefundRequest'
+      responses:
+        '200':
+          description: Réponse métier
+          content:
+            application/json:
+              schema:
+                $ref: 'common.yaml#/components/schemas/RefundResponse'
+        '202':
+          description: >
+            Remboursement enregistré par B, confirmation de C en attente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PendingResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFound'
+        '409':
+          $ref: 'common.yaml#/components/responses/Conflict'
+        '422':
+          $ref: 'common.yaml#/components/responses/Unprocessable'
+  /internal/transactions/{transactionId}:
+    get:
+      tags: [Switch]
+      operationId: getTransaction
+      summary: Lire l'état connu du switch
+      description: >
+        Permet à A de sortir une transaction de EN_ATTENTE après un timeout.
+        404 signifie que B n'a jamais reçu la demande : A envoie alors une annulation.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CorrelationId'
+        - $ref: 'common.yaml#/components/parameters/TransactionId'
+      responses:
+        '200':
+          description: Réponse métier
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionView'
+        '401':
+          $ref: 'common.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: 'common.yaml#/components/responses/NotFound'
+
+components:
+  securitySchemes:
+    serviceToken:
+      $ref: 'common.yaml#/components/securitySchemes/serviceToken'
+
+  schemas:
+    AuthorizationRequest:
+      type: object
+      additionalProperties: false
+      required: [transactionId, amount, currency, channel, merchant, payment, requestedAt]
+      properties:
+        transactionId:
+          $ref: 'common.yaml#/components/schemas/TransactionId'
+        amount:
+          $ref: 'common.yaml#/components/schemas/Amount'
+        currency:
+          $ref: 'common.yaml#/components/schemas/Currency'
+        channel:
+          $ref: 'common.yaml#/components/schemas/Channel'
+        merchant:
+          $ref: 'common.yaml#/components/schemas/Merchant'
+        payment:
+          description: EN_LIGNE accepte AUTHENTIFICATION. TERMINAL accepte CARTE ou JETON.
+          oneOf:
+            - $ref: 'common.yaml#/components/schemas/CardPayment'
+            - $ref: 'common.yaml#/components/schemas/AuthenticatedPayment'
+            - $ref: 'common.yaml#/components/schemas/WalletPayment'
+          discriminator:
+            propertyName: type
+            mapping:
+              CARTE: 'common.yaml#/components/schemas/CardPayment'
+              AUTHENTIFICATION: 'common.yaml#/components/schemas/AuthenticatedPayment'
+              JETON: 'common.yaml#/components/schemas/WalletPayment'
+        requestedAt:
+          $ref: 'common.yaml#/components/schemas/Timestamp'
+
+    PendingResponse:
+      type: object
+      required: [transactionId, status]
+      properties:
+        transactionId:
+          $ref: 'common.yaml#/components/schemas/TransactionId'
+        status:
+          type: string
+          enum: [EN_ATTENTE, AUTORISEE, CAPTUREE]
+          description: Dernier statut confirmé. Il ne préjuge pas du résultat.
+
+    TransactionView:
+      type: object
+      required: [transactionId, status, refundedTotal, updatedAt]
+      description: >
+        amount et currency sont absents si l'annulation est arrivée avant la demande :
+        B n'a alors jamais reçu le montant.
+      properties:
+        transactionId:
+          $ref: 'common.yaml#/components/schemas/TransactionId'
+        status:
+          $ref: 'common.yaml#/components/schemas/TransactionStatus'
+        refusalCode:
+          $ref: 'common.yaml#/components/schemas/RefusalCode'
+        authorizationCode:
+          type: string
+          pattern: '^[A-Z0-9]{6}$'
+          description: Présent si la transaction a été autorisée.
+        amount:
+          $ref: 'common.yaml#/components/schemas/Amount'
+        currency:
+          $ref: 'common.yaml#/components/schemas/Currency'
+        refundedTotal:
+          type: integer
+          format: int64
+          minimum: 0
+        maskedPan:
+          $ref: 'common.yaml#/components/schemas/MaskedPan'
+        refunds:
+          type: array
+          items:
+            type: object
+            required: [refundId, amount, status]
+            properties:
+              refundId:
+                type: string
+                format: uuid
+              amount:
+                $ref: 'common.yaml#/components/schemas/Amount'
+              status:
+                type: string
+                enum: [EN_ATTENTE, EFFECTUE, REFUSE]
+        updatedAt:
+          $ref: 'common.yaml#/components/schemas/Timestamp'

@@ -1,0 +1,163 @@
+openapi: 3.0.3
+info:
+  title: CARTATI - Tokenisation (phase 5, bonus)
+  version: 1.1.0
+  description: >
+    Portefeuille mobile. issuer-service crée et supprime les jetons,
+    switch-service les convertit. Aucun autre appelant.
+  license:
+    name: Projet pédagogique
+servers:
+  - url: http://localhost:8091
+    description: Environnement local
+security:
+  - serviceToken: []
+tags:
+  - name: Tokenisation
+
+paths:
+  /internal/tokens:
+    post:
+      tags: [Tokenisation]
+      operationId: createToken
+      summary: Créer un jeton pour une carte
+      description: >
+        Appelé par issuer-service quand le porteur ajoute sa carte au téléphone.
+        deviceKey n'est renvoyée qu'une fois. Elle sert à calculer les cryptogrammes.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRequest'
+      responses:
+        '200':
+          description: Réponse métier
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/Forbidden'
+  /internal/tokens/resolutions:
+    post:
+      tags: [Tokenisation]
+      operationId: resolveToken
+      summary: Vérifier le cryptogramme et retrouver le numéro
+      description: >
+        Appelé par switch-service. Le couple (token, counter) est consommé avant la réponse,
+        avec une contrainte UNIQUE. Le même transactionId rejoué reçoit la même réponse,
+        ou 409 si le contenu a changé. Contrôles, dans l'ordre : jeton connu, cryptogramme juste,
+        jamais utilisé, âgé de moins de 60 secondes (et pas plus de 10 secondes dans le futur).
+        Un cryptogramme refusé ne consomme pas son compteur.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolutionRequest'
+      responses:
+        '200':
+          description: Réponse métier
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResolutionResponse'
+        '400':
+          $ref: 'common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: 'common.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/Forbidden'
+        '409':
+          $ref: 'common.yaml#/components/responses/Conflict'
+  /internal/tokens/{token}:
+    delete:
+      tags: [Tokenisation]
+      operationId: deleteToken
+      summary: Supprimer un jeton
+      description: >
+        Appelé par issuer-service quand la carte est bloquée, clôturée, retirée du téléphone ou ajoutée
+        à un autre. Le numéro et la clé sont effacés. Idempotent.
+      parameters:
+        - $ref: 'common.yaml#/components/parameters/CorrelationId'
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^tok_[A-Za-z0-9]{24}$'
+      responses:
+        '204':
+          description: Jeton supprimé
+        '401':
+          $ref: 'common.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: 'common.yaml#/components/responses/Forbidden'
+
+components:
+  securitySchemes:
+    serviceToken:
+      $ref: 'common.yaml#/components/securitySchemes/serviceToken'
+
+  schemas:
+    TokenRequest:
+      type: object
+      additionalProperties: false
+      required: [pan, expiry]
+      properties:
+        pan:
+          type: string
+          pattern: '^[0-9]{16}$'
+        expiry:
+          type: string
+          pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$'
+
+    TokenResponse:
+      type: object
+      required: [token, deviceKey]
+      properties:
+        token:
+          type: string
+          pattern: '^tok_[A-Za-z0-9]{24}$'
+        deviceKey:
+          type: string
+          description: 32 octets aléatoires en base64. À ne jamais journaliser.
+
+    ResolutionRequest:
+      type: object
+      additionalProperties: false
+      required: [transactionId, payment]
+      properties:
+        transactionId:
+          $ref: 'common.yaml#/components/schemas/TransactionId'
+        payment:
+          $ref: 'common.yaml#/components/schemas/WalletPayment'
+
+    ResolutionResponse:
+      type: object
+      required: [transactionId, valid]
+      properties:
+        transactionId:
+          $ref: 'common.yaml#/components/schemas/TransactionId'
+        valid:
+          type: boolean
+        reason:
+          type: string
+          enum: [JETON_INCONNU, CRYPTOGRAMME_INVALIDE, CRYPTOGRAMME_EXPIRE, CRYPTOGRAMME_REJOUE]
+          description: Présent si valid est false. B le traduit toujours en SUSPICION_FRAUDE.
+        pan:
+          type: string
+          pattern: '^[0-9]{16}$'
+          description: Présent si valid est true.
+        expiry:
+          type: string
+          pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$'
