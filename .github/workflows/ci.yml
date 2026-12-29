@@ -27,6 +27,19 @@ jobs:
       - name: Compiler et lancer les tests
         run: mvn -B clean verify
 
+      - name: Installer Node.js 22 (application porteur)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: porteur-web/package-lock.json
+
+      - name: Compiler l'application porteur
+        working-directory: porteur-web
+        run: |
+          npm ci
+          npm run build
+
       - name: Publier les rapports de tests
         if: always()
         uses: actions/upload-artifact@v4
@@ -36,7 +49,7 @@ jobs:
           if-no-files-found: ignore
 
   publier-images:
-    # Après chaque fusion sur main, si les tests sont verts : une image par service sur GitHub Container Registry.
+    # Après chaque fusion sur main, si les tests sont verts : une image par service (et l'app porteur) sur GitHub Container Registry.
     needs: build-et-tests
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -46,14 +59,21 @@ jobs:
     strategy:
       matrix:
         include:
-          - module: discovery-service
-            image: discovery
-          - module: gateway-service
-            image: gateway
-          - module: user-service
-            image: user
-          - module: issuer-service
-            image: issuer
+          - image: discovery
+            context: .
+            build-args: MODULE=discovery-service
+          - image: gateway
+            context: .
+            build-args: MODULE=gateway-service
+          - image: user
+            context: .
+            build-args: MODULE=user-service
+          - image: issuer
+            context: .
+            build-args: MODULE=issuer-service
+          - image: holder-web
+            context: porteur-web
+            build-args: ""
 
     steps:
       - name: Recuperer le code
@@ -75,8 +95,8 @@ jobs:
       - name: Construire et publier l'image ${{ matrix.image }}
         uses: docker/build-push-action@v6
         with:
-          context: .
-          build-args: MODULE=${{ matrix.module }}
+          context: ${{ matrix.context }}
+          build-args: ${{ matrix.build-args }}
           push: true
           tags: |
             ghcr.io/${{ env.REPO }}/${{ matrix.image }}:${{ github.sha }}
