@@ -2,6 +2,9 @@ package com.bankati.user.security;
 
 import java.util.UUID;
 
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -12,18 +15,14 @@ import com.bankati.user.exception.UnauthenticatedException;
 import com.bankati.user.repository.UserRepository;
 
 /**
- * Identifie l'utilisateur à l'origine d'une requête.
+ * Identifie l'utilisateur à l'origine d'une requête, à partir du jeton JWT déjà vérifié
+ * par Spring Security. L'en-tête X-User-Id du socle n'est plus lu.
  *
- * ATTENTION – VERSION 0, NON SÉCURISÉE.
- * L'identité est lue dans l'en-tête X-User-Id, envoyé par l'appelant lui-même :
- * n'importe qui peut donc se faire passer pour n'importe qui.
- * Ce mécanisme est volontairement provisoire : il doit être remplacé par
- * une vraie authentification, à intégrer par les équipes.
+ * Le statut est relu en base : un compte bloqué perd l'accès tout de suite,
+ * sans attendre l'expiration de son jeton.
  */
 @Component
 public class CurrentUserProvider {
-
-    public static final String USER_ID_HEADER = "X-User-Id";
 
     private final UserRepository userRepository;
 
@@ -31,16 +30,9 @@ public class CurrentUserProvider {
         this.userRepository = userRepository;
     }
 
-    /**
-     * Retrouve l'utilisateur et vérifie qu'il peut agir :
-     * compte existant, non bloqué, et mot de passe provisoire déjà changé.
-     */
     @Transactional(readOnly = true)
-    public AuthenticatedUser resolve(UUID userId) {
-        if (userId == null) {
-            throw new UnauthenticatedException();
-        }
-        User user = userRepository.findById(userId).orElseThrow(UnauthenticatedException::new);
+    public AuthenticatedUser current() {
+        User user = userRepository.findById(currentId()).orElseThrow(UnauthenticatedException::new);
         if (user.isBlocked()) {
             throw new AccountBlockedException();
         }
@@ -48,5 +40,14 @@ public class CurrentUserProvider {
             throw new PasswordChangeRequiredException();
         }
         return new AuthenticatedUser(user.getId(), user.getRole());
+    }
+
+    /** Identifiant seul, sans contrôle : utilisé par le changement de mot de passe. */
+    public UUID currentId() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication instanceof JwtAuthenticationToken token) {
+            return UUID.fromString(token.getToken().getSubject());
+        }
+        throw new UnauthenticatedException();
     }
 }

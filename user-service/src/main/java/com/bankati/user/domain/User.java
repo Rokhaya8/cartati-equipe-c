@@ -60,6 +60,10 @@ public class User {
     @Column(name = "must_change_password", nullable = false)
     private boolean mustChangePassword;
 
+    /** Échecs de connexion consécutifs, remis à zéro à chaque connexion réussie. */
+    @Column(name = "failed_login_attempts", nullable = false)
+    private int failedLoginAttempts;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -76,7 +80,7 @@ public class User {
     }
 
     public static User create(String phoneNumber, String firstName, String lastName, String email,
-                              String nationalId, Role role, String passwordHash, UUID createdBy) {
+                            String nationalId, Role role, String passwordHash, UUID createdBy) {
         User user = new User();
         user.phoneNumber = phoneNumber;
         user.firstName = firstName;
@@ -97,8 +101,28 @@ public class User {
         this.mustChangePassword = false;
     }
 
+    /** Compte un échec et bloque le compte quand la limite est atteinte. */
+    public void recordFailedLogin(int maxAttempts) {
+        if (isBlocked()) {
+            return;
+        }
+        this.failedLoginAttempts++;
+        if (this.failedLoginAttempts >= maxAttempts) {
+            block();
+        }
+    }
+
+    public void recordSuccessfulLogin() {
+        this.failedLoginAttempts = 0;
+    }
+
     public void block() {
         this.status = UserStatus.BLOCKED;
+    }
+
+    public void unblock() {
+        this.status = UserStatus.ACTIVE;
+        this.failedLoginAttempts = 0;
     }
 
     public boolean isBlocked() {
@@ -143,6 +167,10 @@ public class User {
 
     public boolean isMustChangePassword() {
         return mustChangePassword;
+    }
+
+    public int getFailedLoginAttempts() {
+        return failedLoginAttempts;
     }
 
     public Instant getCreatedAt() {

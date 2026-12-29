@@ -27,7 +27,7 @@ import com.bankati.user.security.AuthenticatedUser;
  *
  * Règles de création :
  * <ul>
- *   <li>un ADMIN peut créer des ADMIN, des AGENT et des CLIENT ;</li>
+ *   <li>un ADMIN peut créer tous les rôles ;</li>
  *   <li>un AGENT peut créer uniquement des CLIENT ;</li>
  *   <li>un CLIENT ne peut créer personne (bloqué dans le contrôleur).</li>
  * </ul>
@@ -87,6 +87,14 @@ public class UserService {
         return mapper.toResponse(getUser(id));
     }
 
+    /** Un agent ne trouve que des clients : un collègue est « introuvable » pour lui. */
+    public UserResponse findByPhoneNumber(String phoneNumber, AuthenticatedUser caller) {
+        return userRepository.findByPhoneNumber(phoneNumber)
+                .filter(user -> caller.role() == Role.ADMIN || user.getRole() == Role.CLIENT)
+                .map(mapper::toResponse)
+                .orElseThrow(() -> new UserNotFoundException("numéro inconnu"));
+    }
+
     @Transactional
     public UserResponse block(UUID id, AuthenticatedUser admin) {
         if (id.equals(admin.id())) {
@@ -95,6 +103,14 @@ public class UserService {
         User user = getUser(id);
         user.block();
         log.info("Utilisateur bloqué id={} par={}", id, admin.id());
+        return mapper.toResponse(user);
+    }
+
+    @Transactional
+    public UserResponse unblock(UUID id, AuthenticatedUser admin) {
+        User user = getUser(id);
+        user.unblock();
+        log.info("Utilisateur débloqué id={} par={}", id, admin.id());
         return mapper.toResponse(user);
     }
 

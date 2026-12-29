@@ -5,14 +5,18 @@ spring:
   application:
     name: user-service
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/bankati_users}
+    url: ${DB_URL:jdbc:postgresql://localhost:5441/bankati_users}
     username: ${DB_USERNAME:cardflow}
     password: ${DB_PASSWORD}
   jpa:
-    # Suffisant pour le socle. À remplacer par des migrations (Flyway) quand le schéma se stabilise.
+    # Le schéma est créé par Flyway (db/migration). Hibernate vérifie seulement qu'il correspond.
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
     open-in-view: false
+  flyway:
+    # Une base créée par le socle est reprise en version 1, sans perte de données.
+    baseline-on-migrate: true
+    baseline-version: 1
 
 eureka:
   client:
@@ -23,8 +27,27 @@ bankati:
   bootstrap:
     admin-phone: ${ADMIN_PHONE:}
     admin-password: ${ADMIN_PASSWORD:}
+  login:
+    max-failed-attempts: 5
+  jwt:
+    # Clé privée RSA (PKCS#8 en base64). Aucune valeur par défaut : le service refuse de démarrer sans elle.
+    private-key: ${JWT_PRIVATE_KEY:}
+    user-token-ttl: 30m
+    service-token-ttl: 5m
+  service-clients:
+    acquirer-service:
+      secret: ${ACQUIRER_CLIENT_SECRET:}
+      audiences: [switch-service]
+    switch-service:
+      secret: ${SWITCH_CLIENT_SECRET:}
+      audiences: [issuer-service, tokenization-service]
+    issuer-service:
+      secret: ${ISSUER_CLIENT_SECRET:}
+      audiences: [switch-service, tokenization-service]
 
 management:
+  tracing:
+    enabled: ${TRACING_ENABLED:false}
   endpoints:
     web:
       exposure:

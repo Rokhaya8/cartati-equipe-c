@@ -7,14 +7,21 @@ import com.bankati.user.domain.Role;
 /**
  * Réponse à une connexion réussie.
  *
- * Version 0 : aucun token n'est émis. L'appelant reçoit simplement l'identifiant
- * de l'utilisateur, qu'il renvoie ensuite dans l'en-tête X-User-Id.
- *
- * @param passwordChangeRequired si vrai, seul le changement de mot de passe est autorisé
+ * @param passwordChangeRequired si vrai, le jeton ne permet que de changer le mot de passe
+ * @param accessToken            jeton signé, à renvoyer dans l'en-tête Authorization: Bearer
+ * @param expiresIn              durée du jeton en secondes
  */
 public record LoginResponse(
         UUID userId,
         Role role,
-        boolean passwordChangeRequired
+        boolean passwordChangeRequired,
+        String accessToken,
+        String tokenType,
+        long expiresIn
 ) {
+    /** Le jeton ne doit pas apparaître dans un log, même par accident. */
+    @Override
+    public String toString() {
+        return "LoginResponse[userId=" + userId + ", role=" + role + "]";
+    }
 }

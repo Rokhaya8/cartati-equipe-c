@@ -6,6 +6,8 @@ spring:
   jpa:
     hibernate:
       ddl-auto: create-drop
+  flyway:
+    enabled: false
 
 eureka:
   client:
@@ -15,3 +17,10 @@ bankati:
   bootstrap:
     admin-phone: "0600000000"
     admin-password: Admin-Initial-2026
+  service-clients:
+    acquirer-service:
+      secret: secret-de-test-0123456789-0123456789
+    switch-service:
+      secret: secret-de-test-0123456789-0123456789
+    issuer-service:
+      secret: secret-de-test-0123456789-0123456789
