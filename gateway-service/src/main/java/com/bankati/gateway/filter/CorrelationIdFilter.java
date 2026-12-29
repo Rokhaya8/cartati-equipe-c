@@ -26,7 +26,8 @@ public class CorrelationIdFilter implements GlobalFilter, Ordered {
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         String received = exchange.getRequest().getHeaders().getFirst(HEADER);
-        String correlationId = (received == null || received.isBlank())
+        // Format imposé : un texte libre permettrait d'injecter de fausses lignes dans les logs.
+        String correlationId = (received == null || !received.matches("[A-Za-z0-9-]{1,64}"))
                 ? UUID.randomUUID().toString()
                 : received;
 

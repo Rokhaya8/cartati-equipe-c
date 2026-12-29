@@ -30,7 +30,8 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
         String received = request.getHeader(HEADER);
-        String correlationId = (received == null || received.isBlank())
+        // Format imposé : un texte libre permettrait d'injecter de fausses lignes dans les logs.
+        String correlationId = (received == null || !received.matches("[A-Za-z0-9-]{1,64}"))
                 ? UUID.randomUUID().toString()
                 : received;
         MDC.put(MDC_KEY, correlationId);
