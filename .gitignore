@@ -1,6 +1,11 @@
 target/
+node_modules/
+dist/
+.angular/
 .env
 *.log
+logs/
+.DS_Store
 
 # IDE
 .idea/
@@ -10,4 +15,5 @@ target/
 .project
 .settings/
 
-.DS_Store
+# Identifiants de demonstration
+comptes-demo.txt

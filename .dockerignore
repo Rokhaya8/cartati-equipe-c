@@ -1,0 +1,9 @@
+.git
+.env
+.env.*
+**/target
+**/node_modules
+**/dist
+**/.angular
+**/comptes-demo.txt
+**/*.log
