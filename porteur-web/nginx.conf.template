@@ -1,0 +1,25 @@
+server {
+    listen 80;
+    root /usr/share/nginx/html;
+
+    location = /healthz {
+        access_log off;
+        return 200 "ok";
+    }
+
+    location ~ ^/(api|enseignant)/ {
+        proxy_pass http://${GATEWAY_UPSTREAM};
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location = /cartati-config.js {
+        default_type application/javascript;
+        add_header Cache-Control "no-store";
+        return 200 'globalThis.cartatiShopOrigin = "${SHOP_PUBLIC_URL}";';
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

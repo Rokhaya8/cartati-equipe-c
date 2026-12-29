@@ -1,0 +1,56 @@
+    <section class="narrow panel">
+      @if (view(); as v) {
+        <h1>Confirmez votre achat</h1>
+        <div class="otp-purchase">
+          <span>{{ v.merchantName }}</span>
+          <strong>{{ v.amount | dh }}</strong>
+          @if (v.maskedPan) {
+            <small>Carte {{ v.maskedPan }}</small>
+          }
+        </div>
+
+        @if (v.status === 'EN_ATTENTE' && secondsLeft() > 0) {
+          <form [formGroup]="form" (ngSubmit)="submit()">
+            <label>
+              Code reçu par SMS
+              <input
+                class="code"
+                formControlName="code"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="6"
+                placeholder="6 chiffres"
+              />
+            </label>
+            @if (wrong()) {
+              <p class="message bad" role="alert">
+                Code incorrect. {{ v.remainingAttempts === 1 ? 'Il reste 1 essai.' : 'Il reste ' + v.remainingAttempts + ' essais.' }}
+              </p>
+            }
+            @if (error()) {
+              <p class="message bad" role="alert">{{ error() }}</p>
+            }
+            <button class="primary" [disabled]="busy()">Valider le paiement</button>
+            <small class="muted">
+              Expire dans {{ remaining() }}.
+            </small>
+          </form>
+        } @else if (v.status === 'VALIDEE') {
+          <p class="message good" role="status">Code correct. Retour à la boutique…</p>
+          <a class="button primary" [href]="returnUrl(v)">Continuer</a>
+        } @else if (v.status === 'UTILISEE' || v.status === 'REFUSEE') {
+          <p class="message">Ce paiement est déjà traité.</p>
+          <a class="button primary" [href]="returnUrl(v)">Retour à la boutique</a>
+        } @else {
+          <p class="message bad" role="alert">
+            {{ v.status === 'ECHOUEE' ? 'Trois codes incorrects : ce paiement est refusé.' : 'Le délai est dépassé.' }}
+          </p>
+          <a class="button primary" [href]="returnUrl(v)">Retour à la boutique</a>
+        }
+      } @else if (error()) {
+        <h1>Paiement introuvable</h1>
+        <p>{{ error() }}</p>
+      } @else {
+        <p>Chargement…</p>
+      }
+    </section>

@@ -1,0 +1,1 @@
+/* Development uses the default shop origin. */
