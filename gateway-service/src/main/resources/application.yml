@@ -15,6 +15,10 @@ spring:
           uri: lb://user-service
           predicates:
             - Path=/api/users/**
+        - id: issuer-service
+          uri: lb://issuer-service
+          predicates:
+            - Path=/api/issuer/**
 
 eureka:
   client:
