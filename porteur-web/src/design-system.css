@@ -1,0 +1,126 @@
+@font-face {
+  font-family: Geist;
+  src: url('/fonts/geist-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --ink: #181a16;
+  --muted: #53594f;
+  --page: #f0f1eb;
+  --surface: #fff;
+  --surface-subtle: #f5f6f0;
+  --line: #e0e3da;
+  --field-line: #a8afa1;
+  --brand: #252a20;
+  --brand-dark: #151914;
+  --accent: #d5f779;
+  --accent-hover: #c6eb60;
+  --accent-ink: #263217;
+  --yes: #21603d;
+  --no: #9b322e;
+  --wait: #795517;
+  --radius-sm: 9px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --shadow: 0 10px 32px #222c1510;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  font-family: Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--page);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+a { color: inherit; }
+h1, h2, h3 { color: var(--ink); text-wrap: balance; }
+h1 {
+  font-size: clamp(2rem, 5vw, 3.35rem);
+  line-height: 1.03;
+  letter-spacing: -.065em;
+  font-weight: 750;
+  margin: 0 0 var(--space-5);
+}
+h2 { font-size: 1.28rem; line-height: 1.25; letter-spacing: -.035em; margin: 0; }
+h3 { font-size: 1rem; letter-spacing: -.025em; margin: 0; }
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: clamp(16px, 3vw, 28px);
+}
+
+button, .button {
+  display: inline-block;
+  min-height: 40px;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 650;
+  text-decoration: none;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color .15s, border-color .15s;
+}
+
+button:hover:not(:disabled), .button:hover { background: var(--surface-subtle); border-color: var(--field-line); }
+button:disabled { opacity: .54; cursor: not-allowed; }
+button.primary, .button.primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-ink);
+  padding: 11px 17px;
+}
+button.primary:hover:not(:disabled), .button.primary:hover { background: var(--accent-hover); border-color: transparent; }
+button.danger { color: var(--no); }
+button.danger:hover:not(:disabled) { background: #f8e9e7; }
+
+input, select, textarea {
+  width: 100%;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  padding: var(--space-3);
+}
+
+:focus-visible { outline: 3px solid #65832f; outline-offset: 3px; }
+.muted, .hint { color: var(--muted); }
+.small { font-size: .8125rem; }
+.message { padding: var(--space-3) var(--space-4); border-radius: var(--radius-sm); background: var(--surface-subtle); }
+.message.bad { color: var(--no); background: #faeeeb; }
+.message.good { color: var(--yes); background: #eaf3e7; }
+
+.brand-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 1.05rem;
+  font-weight: 850;
+  letter-spacing: -.06em;
+  flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button, .button { transition: none; }
+}

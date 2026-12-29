@@ -1,0 +1,33 @@
+    <section class="narrow panel">
+      @if (!temporary()) {
+        <h1>{{ title }}</h1>
+        <form [formGroup]="login" (ngSubmit)="connect()">
+          <label>
+            Numéro de téléphone
+            <input formControlName="phoneNumber" inputmode="numeric" autocomplete="username" maxlength="10" />
+          </label>
+          <label>
+            Mot de passe
+            <input formControlName="password" type="password" autocomplete="current-password" />
+          </label>
+          @if (error()) {
+            <p class="message bad" role="alert">{{ error() }}</p>
+          }
+          <button class="primary" [disabled]="login.invalid || busy()">Se connecter</button>
+        </form>
+      } @else {
+        <h1>Choisissez votre mot de passe</h1>
+        <p class="muted">Votre mot de passe actuel est provisoire. Remplacez-le pour continuer.</p>
+        <form [formGroup]="change" (ngSubmit)="changePassword()">
+          <label>
+            Nouveau mot de passe
+            <input formControlName="newPassword" type="password" autocomplete="new-password" />
+            <small>10 caractères ou plus, avec une minuscule, une majuscule et un chiffre.</small>
+          </label>
+          @if (error()) {
+            <p class="message bad" role="alert">{{ error() }}</p>
+          }
+          <button class="primary" [disabled]="change.invalid || busy()">Enregistrer</button>
+        </form>
+      }
+    </section>

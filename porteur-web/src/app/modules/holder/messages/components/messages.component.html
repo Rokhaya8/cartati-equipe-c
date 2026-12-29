@@ -1,0 +1,17 @@
+    <section class="narrow">
+      <h1>Messages</h1>
+      <p class="muted">Téléphone simulé. Les codes de paiement arrivent ici et disparaissent après 10 minutes.</p>
+      @if (error()) {
+        <p class="message bad" role="alert">{{ error() }}</p>
+      }
+      <div aria-live="polite">
+        @for (message of messages(); track message.sentAt) {
+          <article class="sms">
+            <p>{{ message.text }}</p>
+            <small>{{ message.sentAt | date: 'HH:mm:ss' }}</small>
+          </article>
+        } @empty {
+          <p class="panel">Aucun message. Cette page se met à jour toute seule.</p>
+        }
+      </div>
+    </section>
