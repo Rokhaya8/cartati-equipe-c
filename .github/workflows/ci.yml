@@ -21,6 +21,9 @@ jobs:
           java-version: "21"
           cache: maven
 
+      - name: Verifier les contrats OpenAPI
+        run: ruby scripts/check-contracts.rb
+
       - name: Compiler et lancer les tests
         run: mvn -B clean verify
 
