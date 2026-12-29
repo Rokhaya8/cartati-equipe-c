@@ -1,0 +1,90 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: issuer-service
+  datasource:
+    url: ${ISSUER_DB_URL:jdbc:postgresql://localhost:5441/bankati_issuer}
+    username: ${DB_USERNAME:cardflow}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  jackson:
+    default-property-inclusion: non_null
+    mapper:
+      # "19990" (texte) n'est pas accepté à la place de 19990 (nombre)
+      allow-coercion-of-scalars: false
+    deserialization:
+      # 199.90 est rejeté. Par défaut, Jackson le tronquerait en 199 sans rien dire.
+      accept-float-as-int: false
+      fail-on-unknown-properties: true
+  mvc:
+    format:
+      date: iso
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:cardflow}
+    password: ${RABBITMQ_PASSWORD}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+
+bankati:
+  user-service:
+    url: ${USER_SERVICE_URL:http://localhost:8081}
+  jwt:
+    jwks-uri: ${bankati.user-service.url}/.well-known/jwks.json
+  service-client:
+    id: issuer-service
+    secret: ${ISSUER_CLIENT_SECRET}
+  switch:
+    url: ${SWITCH_SERVICE_URL:http://localhost:8090}
+  tokenization:
+    url: ${TOKENIZATION_SERVICE_URL:http://localhost:8091}
+  keys:
+    # Sans valeur par défaut : le service refuse de démarrer si une clé manque.
+    card-encryption: ${CARD_ENCRYPTION_KEY}
+    card-fingerprint: ${CARD_FINGERPRINT_KEY}
+    card-cvv: ${CARD_CVV_KEY}
+    otp: ${OTP_KEY}
+  cards:
+    bin-classic: "999901"
+    validity-years: 3
+    default-daily-limit: 5000.00
+    default-monthly-limit: 20000.00
+    # Ce que le client ne peut pas dépasser, même en changeant ses plafonds
+    max-daily-limit: 10000.00
+    max-monthly-limit: 40000.00
+    prepaid:
+      bin: "999902"
+      max-balance-anonymous: 2000.00
+      max-balance-verified: 20000.00
+    virtual:
+      bin: "999903"
+      max-amount: 5000.00
+      # Cartes virtuelles en cours sur un même compte
+      max-live: 5
+  otp:
+    validity: 3m
+    max-attempts: 3
+    # Délai maximum entre la saisie du code et l'autorisation
+    use-within: 10m
+
+management:
+  tracing:
+    enabled: ${TRACING_ENABLED:false}
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+logging:
+  pattern:
+    # Corrélation (une requête) puis transaction (un paiement, de A jusqu'à C)
+    level: "%5p [%X{correlationId:-}] [%X{transactionId:-}]"

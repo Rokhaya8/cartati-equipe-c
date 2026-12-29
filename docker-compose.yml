@@ -1,15 +1,24 @@
-# Base de données du socle. Les services se lancent avec Maven (voir README).
+# Infrastructure locale uniquement (bases de données).
+# Les services se lancent avec Maven. Les ports n'écoutent que sur cette machine.
+name: cartati-emetteur
+
 services:
   postgres:
     image: postgres:16
     environment:
-      POSTGRES_DB: bankati_users
       POSTGRES_USER: ${DB_USERNAME:-cardflow}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD doit être défini dans .env}
+      POSTGRES_DB: bankati_users
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5441:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
+      - ./docker/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
 volumes:
   postgres-data:
