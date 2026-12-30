@@ -46,3 +46,9 @@ Correction prévue : une authentification JWT. La connexion renvoie un token sig
 - Eureka (http://localhost:8761) : USER-SERVICE et GATEWAY-SERVICE à l'état UP.
 - `POST /api/auth/login` via la gateway avec l'administrateur initial : réponse `role: ADMIN`, `passwordChangeRequired: true`.
 - `GET /api/users/me` sans `X-User-Id` : réponse 401 `UNAUTHENTICATED`.
+
+## 4. Après la correction (CFL-79, CFL-80)
+
+- La connexion (`POST /api/auth/login`) renvoie un JWT signé (RS256). Chaque service vérifie lui-même sa signature, son expiration, son émetteur et son destinataire, comme le demande la règle commune : vérification dans chaque service, pas seulement dans la gateway.
+- `CurrentUserProvider` lit l'identité dans le jeton. L'en-tête `X-User-Id` n'est plus lu : l'envoyer ne donne aucun droit.
+- La gateway fonctionne en liste blanche. Depuis un navigateur, seules `/api/auth/login` et `/api/auth/change-password` sont ouvertes côté authentification ; `/api/auth/service-token` (jetons des services) et les chemins `/internal/**` ne sont pas routés.

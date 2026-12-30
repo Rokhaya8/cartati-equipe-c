@@ -6,11 +6,16 @@ spring:
     name: gateway-service
   cloud:
     gateway:
+      default-filters:
+        # La gateway et le service écrivent tous les deux cet en-tête : on n'en garde qu'un.
+        - DedupeResponseHeader=X-Correlation-Id
+      # Liste blanche : seul ce qui est écrit ici est accessible depuis un navigateur.
+      # /internal/** et /api/auth/service-token n'y figurent pas, volontairement.
       routes:
         - id: user-service-auth
           uri: lb://user-service
           predicates:
-            - Path=/api/auth/**
+            - Path=/api/auth/login,/api/auth/change-password
         - id: user-service-users
           uri: lb://user-service
           predicates:
@@ -19,6 +24,15 @@ spring:
           uri: lb://issuer-service
           predicates:
             - Path=/api/issuer/**
+        - id: acquirer-service
+          uri: lb://acquirer-service
+          predicates:
+            - Path=/api/shop/**,/api/merchants/**
+        # Mode panne et journal, réservés au rôle ENSEIGNANT (contrôlé par switch-service)
+        - id: switch-service
+          uri: lb://switch-service
+          predicates:
+            - Path=/api/switch/**,/enseignant/**
 
 eureka:
   client:
