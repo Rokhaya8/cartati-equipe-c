@@ -3,7 +3,7 @@ import { Routes } from '@angular/router';
 import { roleGuard } from './core/auth.guard';
 
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'messages' },
+  { path: '', pathMatch: 'full', loadComponent: () => import('./modules/holder/accounts/components/accounts.component').then(m => m.AccountsPage), canActivate: [roleGuard('CLIENT')] },
   { path: 'messages', loadComponent: () => import('./modules/holder/messages/components/messages.component').then(m => m.MessagesPage), canActivate: [roleGuard('CLIENT')] },
   // Publique : le client arrive ici depuis la boutique, sans être connecté à sa banque.
   { path: 'otp/:authenticationId', loadComponent: () => import('./modules/payment/otp/components/otp.component').then(m => m.OtpPage) },
