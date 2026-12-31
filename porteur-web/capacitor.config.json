@@ -1,0 +1,10 @@
+{
+  "appId": "org.cartati.porteur",
+  "appName": "CARTATI Porteur",
+  "webDir": "dist/porteur-web/browser",
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}
