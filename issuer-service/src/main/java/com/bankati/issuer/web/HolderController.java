@@ -13,6 +13,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.bankati.issuer.dto.AccountResponse;
+import com.bankati.issuer.dto.CardLimitsRequest;
 import com.bankati.issuer.dto.CardResponse;
 import com.bankati.issuer.dto.CardSecrets;
 import com.bankati.issuer.dto.OperationResponse;
@@ -79,6 +81,31 @@ public class HolderController {
     @Operation(summary = "Afficher le numéro complet et le CVV de ma carte")
     public ResponseEntity<CardSecrets> reveal(@AuthenticationPrincipal Jwt client, @PathVariable UUID cardId) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(cardService.reveal(cardId, id(client)));
+    }
+
+    @PostMapping("/cards/{cardId}/block")
+    @Operation(summary = "Bloquer ma carte (réversible)")
+    public CardResponse block(@AuthenticationPrincipal Jwt client, @PathVariable UUID cardId) {
+        return cardService.block(cardId, id(client));
+    }
+
+    @PostMapping("/cards/{cardId}/unblock")
+    @Operation(summary = "Débloquer ma carte")
+    public CardResponse unblock(@AuthenticationPrincipal Jwt client, @PathVariable UUID cardId) {
+        return cardService.unblock(cardId, id(client));
+    }
+
+    @PostMapping("/cards/{cardId}/oppose")
+    @Operation(summary = "Faire opposition : carte perdue ou volée (définitif)")
+    public CardResponse oppose(@AuthenticationPrincipal Jwt client, @PathVariable UUID cardId) {
+        return cardService.opposeAsOwner(cardId, id(client));
+    }
+
+    @PutMapping("/cards/{cardId}/limits")
+    @Operation(summary = "Changer mes plafonds, dans la limite fixée par la banque")
+    public CardResponse changeLimits(@AuthenticationPrincipal Jwt client, @PathVariable UUID cardId,
+                                     @Valid @RequestBody CardLimitsRequest request) {
+        return cardService.changeLimits(cardId, id(client), request);
     }
 
     @PostMapping("/virtual-cards")

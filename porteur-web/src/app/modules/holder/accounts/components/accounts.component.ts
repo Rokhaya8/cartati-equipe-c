@@ -2,8 +2,11 @@ import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 
 import { Account, BankApi, Card, CardSecrets, OperationsPage } from '../../../../core/bank-api';
+import { CardSettings } from '../../../../core/card-settings';
 import { DhPipe } from '../../../../core/money';
+import { PrepaidActions } from '../../../../core/prepaid-actions';
 import { errorMessage } from '../../../../core/problem';
+import { VirtualCardForm } from '../../../../core/virtual-card-form';
 
 import { PaymentCard } from '../../../../shared/payment-card.component';
 
@@ -20,7 +23,7 @@ const CARD_STATUSES = { ACTIVE: 'Active', BLOQUEE: 'Bloquée', OPPOSEE: 'En oppo
 
 @Component({
   selector: 'app-accounts',
-  imports: [DhPipe, DatePipe, PaymentCard],
+  imports: [CardSettings, DhPipe, DatePipe, PaymentCard, PrepaidActions, VirtualCardForm],
   templateUrl: './accounts.component.html',
 })
 export class AccountsPage {
@@ -68,6 +71,14 @@ export class AccountsPage {
     } catch (error) {
       this.error.set(errorMessage(error));
     }
+  }
+
+  protected replace(changed: Card): void {
+    this.cards.update((all) => all.map((card) => (card.id === changed.id ? changed : card)));
+  }
+
+  protected add(card: Card): void {
+    this.cards.update((all) => [...all, card]);
   }
 
   protected hide(): void {
