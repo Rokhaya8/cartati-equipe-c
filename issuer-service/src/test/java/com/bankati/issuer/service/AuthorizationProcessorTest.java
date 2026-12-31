@@ -12,6 +12,7 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.YearMonth;
+import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.Optional;
 import java.util.UUID;
@@ -49,7 +50,10 @@ import com.bankati.issuer.wallet.WalletStore;
 class AuthorizationProcessorTest {
 
     private static final String PAN = "9999013115803634";
-    private static final YearMonth VALID_EXPIRY = YearMonth.now().plusYears(3);
+    // La carte compare son expiration au mois UTC : le test fait de même, sinon il échoue
+    // la nuit d'un changement de mois quand le fuseau de la machine n'est pas UTC.
+    private static final YearMonth THIS_MONTH = YearMonth.now(ZoneOffset.UTC);
+    private static final YearMonth VALID_EXPIRY = THIS_MONTH.plusYears(3);
     private static final UUID MERCHANT = UUID.randomUUID();
 
     private final CardCrypto crypto = new CardCrypto(new KeyProperties(key(), key(), key(), key()));
@@ -112,7 +116,7 @@ class AuthorizationProcessorTest {
     @Test
     void expired_card_is_refused() {
         Account account = account("1000.00");
-        Card card = card(account, YearMonth.now().minusMonths(1), "500.00", "2000.00");
+        Card card = card(account, THIS_MONTH.minusMonths(1), "500.00", "2000.00");
 
         AuthorizationResponse response = processor.decide(cardPayment(card, 15_000L));
 
