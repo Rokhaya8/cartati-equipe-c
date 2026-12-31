@@ -2,13 +2,16 @@ package com.bankati.issuer.web;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.RestClientException;
 
@@ -35,9 +38,16 @@ public class ClearingController {
     }
 
     @GetMapping
-    @Operation(summary = "Derniers fichiers de compensation")
+    @Operation(summary = "Derniers fichiers de compensation et leurs écarts")
     public List<ClearingFileView> latest() {
         return store.latest();
+    }
+
+    @PostMapping("/{fileId}/compare")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Refaire la comparaison d'un fichier déjà importé")
+    public void compareAgain(@PathVariable UUID fileId) {
+        store.compareAgain(fileId);
     }
 
     @PostMapping("/search")
