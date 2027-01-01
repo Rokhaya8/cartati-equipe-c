@@ -28,6 +28,9 @@ import { SessionStore } from './core/session';
               <a routerLink="/agent" routerLinkActive="on" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{ exact: true }">
                 <ion-icon [icon]="icons.people" aria-hidden="true" />Clients
               </a>
+              <a routerLink="/agent/rapprochement" routerLinkActive="on" ariaCurrentWhenActive="page">
+                <ion-icon [icon]="icons.clearing" aria-hidden="true" />Rapprochement
+              </a>
             }
           </nav>
           <button class="rail-logout" (click)="logout()">
