@@ -18,6 +18,9 @@ import { SessionStore } from './core/session';
           </a>
           <nav aria-label="Espace bancaire">
             @if (session.role() === 'CLIENT') {
+              <a routerLink="/" routerLinkActive="on" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{ exact: true }">
+                <ion-icon [icon]="icons.overview" aria-hidden="true" />Comptes
+              </a>
               <a routerLink="/messages" routerLinkActive="on" ariaCurrentWhenActive="page">
                 <ion-icon [icon]="icons.messages" aria-hidden="true" />Messages
               </a>

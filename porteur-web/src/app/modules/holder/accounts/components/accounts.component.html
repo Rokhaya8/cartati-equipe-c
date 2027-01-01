@@ -1,0 +1,141 @@
+    @if (error()) {
+      <p class="message bad" role="alert">{{ error() }}</p>
+    }
+    <header class="dashboard-header">
+      <h1>Vue d’ensemble</h1>
+      @if (accounts()[0]; as account) {
+        <span class="holder-name">{{ account.holderName }}</span>
+      }
+    </header>
+    <section class="balance-list" aria-label="Soldes des comptes">
+      @for (account of accounts(); track account.id) {
+        <article class="balance">
+          <div class="balance-main">
+            <span>Solde disponible</span>
+            <strong>{{ account.available | dh }}</strong>
+          </div>
+          <dl class="balance-breakdown">
+            <div><dt>Solde du compte</dt><dd>{{ account.balance | dh }}</dd></div>
+            <div><dt>En réserve</dt><dd>{{ account.reserved | dh }}</dd></div>
+          </dl>
+          <small class="account-number">Compte •••• {{ account.accountNumber.slice(-4) }}</small>
+        </article>
+      } @empty {
+        @if (loaded()) {
+          <p class="panel">Aucun compte ouvert.</p>
+        }
+      }
+    </section>
+    <div class="dashboard-grid">
+      <section aria-labelledby="my-cards-heading">
+        <div class="section-head"><h2 id="my-cards-heading">Mes cartes</h2></div>
+        <div class="wallet-gallery">
+        @for (card of liveCards(); track card.id) {
+          <article class="wallet-item">
+            <app-payment-card [card]="card" />
+            <div class="wallet-item-actions">
+              <span class="card-state" [class.card-state-off]="card.status !== 'ACTIVE'">{{ cardStatus(card) }}</span>
+              @if (secrets()?.id === card.id) {
+                <button (click)="hide()">Masquer</button>
+              } @else {
+                <button (click)="reveal(card)">Voir le numéro</button>
+              }
+            </div>
+            @if (secrets()?.id === card.id) {
+              <dl class="card-secrets" aria-label="Données de carte">
+                <div><dt>Numéro</dt><dd>{{ group(secrets()!.value.pan) }}</dd></div>
+                <div><dt>Expiration</dt><dd>{{ month(card.expiry) }}</dd></div>
+                <div><dt>Code de sécurité</dt><dd>{{ secrets()!.value.cvv }}</dd></div>
+              </dl>
+            }
+          @if (card.prepaid; as p) {
+            <p class="line">
+              <span>Disponible sur la carte</span><strong>{{ p.available | dh }}</strong>
+            </p>
+            @if (p.reserved > 0) {
+              <p class="line muted small">
+                <span>Réservé pour des achats</span><span>{{ p.reserved | dh }}</span>
+              </p>
+            }
+          }
+          @if (card.virtual; as v) {
+            <p class="line">
+              <span>Dépensé</span><strong>{{ v.spent | dh }} sur {{ v.maxAmount | dh }}</strong>
+            </p>
+            <p class="muted small">
+              Valable jusqu’au {{ v.expiresAt | date: 'd MMM à HH:mm' }}{{ v.singleUse ? ', un seul paiement' : ''
+              }}{{ v.singleMerchant ? ', un seul commerçant' : '' }}.
+            </p>
+          }
+            <details class="wallet-settings">
+              <summary>Réglages de la carte</summary>
+              @if (card.prepaid) {
+                <app-prepaid-actions [card]="card" [accounts]="accounts()" (moved)="load()" />
+              }
+              <app-card-settings [card]="card" (changed)="replace($event)" />
+            </details>
+          </article>
+        } @empty {
+          @if (loaded()) {
+            <p class="panel">Aucune carte.</p>
+          }
+        }
+        </div>
+        @if (accounts().length) {
+          <app-virtual-card-form [accounts]="accounts()" (created)="add($event)" />
+        }
+        @if (finishedCards().length) {
+          <details>
+            <summary>Cartes terminées ({{ finishedCards().length }})</summary>
+            <div class="wallet-gallery archived-cards">
+              @for (card of finishedCards(); track card.id) {
+                <article>
+                  <app-payment-card [card]="card" />
+                  <p class="muted small">{{ ended(card) }}</p>
+                </article>
+              }
+            </div>
+          </details>
+        }
+      </section>
+
+      <section aria-label="Activité du compte" class="activity">
+        <div class="row section-head">
+          <h2>Dernières opérations</h2>
+          <button (click)="load()">Actualiser</button>
+        </div>
+        <div class="panel activity-list">
+        @for (operation of operations()?.content ?? []; track operation.transactionId) {
+          <div class="operation">
+            <div>
+              <strong>{{ operation.merchantName }}</strong>
+              <span class="muted small">
+                {{ operation.decidedAt | date: 'd MMM, HH:mm' }},
+                {{ operation.channel === 'EN_LIGNE' ? 'en ligne' : 'au terminal' }}{{ operation.maskedPan ? ', carte …' + operation.maskedPan.slice(-4) : '' }}
+              </span>
+            </div>
+            <div class="right">
+              <span class="amount" [class.void]="operation.status === 'REFUSEE' || operation.status === 'ANNULEE'">{{ operation.amount | dh }}</span>
+              <span class="small status" [attr.data-status]="operation.status">{{ status(operation.status) }}</span>
+              @if (operation.status === 'CAPTUREE' && operation.refundedTotal > 0) {
+                <span class="small muted">dont {{ operation.refundedTotal | dh }} remboursés</span>
+              }
+            </div>
+          </div>
+        } @empty {
+          <p class="muted">Aucune opération pour le moment.</p>
+        }
+        @if (operations(); as list) {
+          @if (list.page.totalPages > 1) {
+            <div class="row pages">
+              <button (click)="load(list.page.number - 1)" [disabled]="list.page.number === 0">Précédentes</button>
+              <span class="small">Page {{ list.page.number + 1 }} sur {{ list.page.totalPages }}</span>
+              <button (click)="load(list.page.number + 1)" [disabled]="list.page.number + 1 >= list.page.totalPages">
+                Suivantes
+              </button>
+            </div>
+          }
+        }
+        </div>
+      </section>
+    </div>
