@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.bankati.issuer.dto.AccountResponse;
 import com.bankati.issuer.dto.CardResponse;
+import com.bankati.issuer.dto.CashTopUpRequest;
 import com.bankati.issuer.dto.IssueCardRequest;
 import com.bankati.issuer.dto.OpenAccountRequest;
 import com.bankati.issuer.dto.PrepaidCardRequest;
@@ -30,7 +31,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
 /**
- * Routes de l'agent de la banque. La recharge en espèces de la carte prépayée est ajoutée avec CFL-60.
+ * Routes de l'agent de la banque.
  */
 @RestController
 @RequestMapping("/api/issuer/agent")
@@ -86,6 +87,13 @@ public class AgentController {
     @Operation(summary = "Émettre une carte prépayée vide, anonyme ou vérifiée")
     public CardResponse issuePrepaid(@AuthenticationPrincipal Jwt agent, @Valid @RequestBody PrepaidCardRequest request) {
         return prepaidService.issue(request, UUID.fromString(agent.getSubject()), agent.getTokenValue());
+    }
+
+    @PostMapping("/prepaid-cards/{cardId}/top-ups")
+    @Operation(summary = "Recharger en espèces. Peut être renvoyé sans danger")
+    public CardResponse topUp(@AuthenticationPrincipal Jwt agent, @PathVariable UUID cardId,
+                              @Valid @RequestBody CashTopUpRequest request) {
+        return prepaidService.topUpInCash(cardId, request, UUID.fromString(agent.getSubject()));
     }
 
     @PostMapping("/prepaid-cards/{cardId}/verify")

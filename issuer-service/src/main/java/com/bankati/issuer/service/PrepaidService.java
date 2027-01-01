@@ -8,15 +8,18 @@ import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 
 import com.bankati.issuer.client.UserDirectory;
+import com.bankati.issuer.domain.Money;
 import com.bankati.issuer.domain.VerificationLevel;
 import com.bankati.issuer.dto.CardResponse;
+import com.bankati.issuer.dto.CashTopUpRequest;
 import com.bankati.issuer.dto.ClosePrepaidRequest;
 import com.bankati.issuer.dto.PrepaidCardRequest;
+import com.bankati.issuer.dto.TopUpRequest;
 import com.bankati.issuer.dto.TransferResponse;
 import com.bankati.issuer.exception.BusinessException;
 import com.bankati.issuer.repository.TransferRepository;
 
-/** Cartes prépayées : émission au guichet, vérification d'identité, clôture. La recharge arrive avec CFL-60. */
+/** Cartes prépayées : émission au guichet, recharge, vérification d'identité, clôture. */
 @Service
 public class PrepaidService {
 
@@ -52,11 +55,28 @@ public class PrepaidService {
         return store.verifyIdentity(cardId, agentId);
     }
 
+    public CardResponse topUp(UUID cardId, TopUpRequest request, UUID ownerId) {
+        return topUp(request.topUpId(), cardId, ownerId, request.accountId(), request.amount(), ownerId);
+    }
+
+    public CardResponse topUpInCash(UUID cardId, CashTopUpRequest request, UUID agentId) {
+        return topUp(request.topUpId(), cardId, null, null, request.amount(), agentId);
+    }
+
     public CardResponse close(UUID cardId, ClosePrepaidRequest request, UUID ownerId) {
         return store.close(cardId, ownerId, request.accountId());
     }
 
     public List<TransferResponse> transfers(UUID ownerId) {
         return transfers.findByOwner(ownerId, Limit.of(LAST_TRANSFERS)).stream().map(TransferResponse::of).toList();
+    }
+
+    private CardResponse topUp(UUID topUpId, UUID cardId, UUID ownerId, UUID fromAccountId, long cents, UUID by) {
+        try {
+            return store.topUp(topUpId, cardId, ownerId, fromAccountId, Money.fromCents(cents), by);
+        } catch (DataIntegrityViolationException ex) {
+            // Même identifiant reçu au même instant pour une autre carte : une seule des deux recharges est passée.
+            throw BusinessException.conflict("IDEMPOTENCY_CONFLICT", "Recharge déjà reçue avec un contenu différent");
+        }
     }
 }

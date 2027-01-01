@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.bankati.issuer.domain.Account;
 import com.bankati.issuer.domain.AccountType;
 import com.bankati.issuer.domain.Card;
+import com.bankati.issuer.domain.CardStatus;
 import com.bankati.issuer.domain.CardType;
 import com.bankati.issuer.domain.Transfer;
 import com.bankati.issuer.domain.TransferType;
@@ -26,7 +27,6 @@ import com.bankati.issuer.wallet.WalletStore;
 
 /**
  * Carte prépayée, partie base de données. Chaque méthode est UNE transaction.
- * La recharge (CFL-60) est ajoutée dans son ticket.
  *
  * Le compte prépayé est toujours verrouillé AVANT le compte bancaire. Si deux opérations prenaient
  * les verrous dans un ordre différent, elles pourraient s'attendre l'une l'autre pour toujours.
@@ -72,6 +72,48 @@ class PrepaidStore {
         Card card = prepaid(cards.findById(cardId).orElse(null));
         openAccount(card).verifyIdentity();
         log.info("Identité vérifiée carte={} par={}", cardId, agentId);
+        return viewer.view(card);
+    }
+
+    /**
+     * Une recharge et un paiement arrivés ensemble prennent le même verrou : ils passent l'un après l'autre.
+     *
+     * @param ownerId       client qui recharge, ou null si un agent encaisse des espèces
+     * @param fromAccountId compte bancaire débité, ou null pour des espèces
+     */
+    @Transactional
+    CardResponse topUp(UUID topUpId, UUID cardId, UUID ownerId, UUID fromAccountId, BigDecimal amount, UUID by) {
+        Card card = prepaid((ownerId == null ? cards.findById(cardId) : cards.findByIdAndOwner(cardId, ownerId))
+                .orElse(null));
+        Account account = openAccount(card);
+        Transfer existing = transfers.findById(topUpId).orElse(null);
+        if (existing != null) {
+            if (!existing.isSameTopUp(cardId, fromAccountId, amount)) {
+                throw BusinessException.conflict("IDEMPOTENCY_CONFLICT", "Recharge déjà reçue avec un contenu différent");
+            }
+            log.info("Recharge déjà faite, même réponse renvoyée");
+            return viewer.view(card);
+        }
+        if (card.getStatus() == CardStatus.OPPOSEE) {
+            throw BusinessException.conflict("CARD_OPPOSED", "Une carte en opposition ne peut plus être rechargée");
+        }
+        BigDecimal room = properties.prepaid().maxBalance(account.getVerificationLevel()).subtract(account.getBalance());
+        if (amount.compareTo(room) > 0) {
+            throw BusinessException.unprocessable("PREPAID_CEILING_EXCEEDED",
+                    "Cette carte peut encore recevoir %s DH au maximum.".formatted(text(room.max(BigDecimal.ZERO))));
+        }
+        if (fromAccountId != null) {
+            Account source = bankAccount(fromAccountId, ownerId);
+            if (!source.canReserve(amount)) {
+                throw BusinessException.unprocessable("INSUFFICIENT_FUNDS",
+                        "Il reste %s DH disponibles sur votre compte.".formatted(text(source.available())));
+            }
+            source.withdraw(amount);
+        }
+        account.credit(amount);
+        transfers.save(new Transfer(topUpId, TransferType.RECHARGE, cardId, fromAccountId, account.getId(), amount, by));
+        log.info("Carte prépayée rechargée carte={} montant={} espèces={} par={}", cardId, amount,
+                fromAccountId == null, by);
         return viewer.view(card);
     }
 
@@ -121,4 +163,7 @@ class PrepaidStore {
                 .orElseThrow(() -> BusinessException.notFound("Compte introuvable"));
     }
 
+    private static String text(BigDecimal amount) {
+        return amount.toPlainString().replace('.', ',');
+    }
 }

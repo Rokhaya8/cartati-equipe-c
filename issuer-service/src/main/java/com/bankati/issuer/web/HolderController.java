@@ -26,6 +26,7 @@ import com.bankati.issuer.dto.CardResponse;
 import com.bankati.issuer.dto.CardSecrets;
 import com.bankati.issuer.dto.ClosePrepaidRequest;
 import com.bankati.issuer.dto.OperationResponse;
+import com.bankati.issuer.dto.TopUpRequest;
 import com.bankati.issuer.dto.TransferResponse;
 import com.bankati.issuer.dto.VirtualCardRequest;
 import com.bankati.issuer.phone.SimulatedPhone;
@@ -111,6 +112,13 @@ public class HolderController {
     public CardResponse changeLimits(@AuthenticationPrincipal Jwt client, @PathVariable UUID cardId,
                                      @Valid @RequestBody CardLimitsRequest request) {
         return cardService.changeLimits(cardId, id(client), request);
+    }
+
+    @PostMapping("/prepaid-cards/{cardId}/top-ups")
+    @Operation(summary = "Recharger ma carte prépayée depuis mon compte. Peut être renvoyé sans danger")
+    public CardResponse topUp(@AuthenticationPrincipal Jwt client, @PathVariable UUID cardId,
+                              @Valid @RequestBody TopUpRequest request) {
+        return prepaidService.topUp(cardId, request, id(client));
     }
 
     @PostMapping("/prepaid-cards/{cardId}/close")
