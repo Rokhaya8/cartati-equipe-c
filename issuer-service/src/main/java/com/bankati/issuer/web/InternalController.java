@@ -13,12 +13,15 @@ import com.bankati.issuer.dto.internal.AuthenticationRequest;
 import com.bankati.issuer.dto.internal.AuthenticationResponse;
 import com.bankati.issuer.dto.internal.AuthorizationRequest;
 import com.bankati.issuer.dto.internal.AuthorizationResponse;
+import com.bankati.issuer.dto.internal.CancellationRequest;
+import com.bankati.issuer.dto.internal.CancellationResponse;
 import com.bankati.issuer.dto.internal.CaptureRequest;
 import com.bankati.issuer.dto.internal.CaptureResponse;
 import com.bankati.issuer.dto.internal.RefundRequest;
 import com.bankati.issuer.dto.internal.RefundResponse;
 import com.bankati.issuer.service.AuthenticationService;
 import com.bankati.issuer.service.AuthorizationService;
+import com.bankati.issuer.service.CancellationService;
 import com.bankati.issuer.service.SettlementService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -27,7 +30,6 @@ import jakarta.validation.Valid;
 
 /**
  * Appels du switch (contracts/issuer-api.yaml). SecurityConfig n'accepte que switch-service.
- * La route d'annulation (CFL-56) est ajoutée dans son ticket.
  */
 @RestController
 @RequestMapping("/internal")
@@ -36,12 +38,14 @@ public class InternalController {
 
     private final AuthenticationService authenticationService;
     private final AuthorizationService authorizationService;
+    private final CancellationService cancellationService;
     private final SettlementService settlementService;
 
     public InternalController(AuthenticationService authenticationService, AuthorizationService authorizationService,
-                              SettlementService settlementService) {
+                              CancellationService cancellationService, SettlementService settlementService) {
         this.authenticationService = authenticationService;
         this.authorizationService = authorizationService;
+        this.cancellationService = cancellationService;
         this.settlementService = settlementService;
     }
 
@@ -55,6 +59,12 @@ public class InternalController {
     @Operation(summary = "Décider l'autorisation et réserver le montant")
     public AuthorizationResponse authorize(@Valid @RequestBody AuthorizationRequest request) {
         return traced(request.transactionId(), () -> authorizationService.decide(request));
+    }
+
+    @PostMapping("/cancellations")
+    @Operation(summary = "Annuler (reversal) et libérer le montant réservé. Peut être renvoyé sans danger")
+    public CancellationResponse cancel(@Valid @RequestBody CancellationRequest request) {
+        return traced(request.transactionId(), () -> cancellationService.cancel(request));
     }
 
     @PostMapping("/captures")
