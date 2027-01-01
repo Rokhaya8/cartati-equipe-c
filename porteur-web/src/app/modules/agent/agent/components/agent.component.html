@@ -1,0 +1,118 @@
+    <h1>Clients de la banque</h1>
+    @if (error()) {
+      <p class="message bad" role="alert">{{ error() }}</p>
+    }
+
+    <div class="desk">
+      <section class="stack">
+        <form class="panel" [formGroup]="search" (ngSubmit)="find()">
+          <h2>Trouver un client</h2>
+          <label>Téléphone <input formControlName="phoneNumber" inputmode="numeric" maxlength="10" /></label>
+          <button class="primary" [disabled]="search.invalid || busy()">Chercher</button>
+        </form>
+
+        <form class="panel" [formGroup]="creation" (ngSubmit)="create()">
+          <h2>Nouveau client</h2>
+          <label>Prénom <input formControlName="firstName" maxlength="100" /></label>
+          <label>Nom <input formControlName="lastName" maxlength="100" /></label>
+          <label>Téléphone <input formControlName="phoneNumber" inputmode="numeric" maxlength="10" /></label>
+          <label>CIN <input formControlName="nationalId" maxlength="20" /></label>
+          <button class="primary" [disabled]="creation.invalid || busy()">Créer le client</button>
+        </form>
+      </section>
+
+      <section class="stack">
+        @if (customer(); as c) {
+          <div class="panel">
+            <h2>{{ c.firstName }} {{ c.lastName }}</h2>
+            <p class="muted">{{ c.phoneNumber }}</p>
+            @if (temporaryPassword()) {
+              <div class="message good" role="status">
+                Mot de passe provisoire : <strong class="secret">{{ temporaryPassword() }}</strong>
+                <br /><small>Donnez-le au client maintenant : il ne sera plus jamais affiché. Le client devra le changer.</small>
+              </div>
+            }
+
+            @for (account of accounts(); track account.id) {
+              <article class="account">
+                <div class="row">
+                  <span>Compte {{ account.accountNumber }}</span><strong>{{ account.available | dh }}</strong>
+                </div>
+                @for (card of cardsOf(account); track card.id) {
+                  <ng-container *ngTemplateOutlet="cardRow; context: { $implicit: card }" />
+                } @empty {
+                  <p class="muted">Aucune carte sur ce compte.</p>
+                }
+                <button (click)="issueCard(account)" [disabled]="busy()">Émettre une carte classique</button>
+              </article>
+            } @empty {
+              <p>Ce client n’a pas encore de compte.</p>
+            }
+            @for (card of prepaidCards(); track card.id) {
+              <article class="account">
+                <div class="row">
+                  <span>Carte prépayée, {{ card.prepaid!.level === 'ANONYME' ? 'anonyme' : 'identité vérifiée' }}</span>
+                  <strong>{{ card.prepaid!.available | dh }}</strong>
+                </div>
+                <ng-container *ngTemplateOutlet="cardRow; context: { $implicit: card }" />
+                @if (card.status !== 'CLOTUREE') {
+                  @if (loading()?.id === card.id) {
+                    <form [formGroup]="cash" (ngSubmit)="topUp(card)">
+                      <label>
+                        Espèces reçues (DH) <input formControlName="amount" inputmode="decimal" placeholder="200,00" />
+                        <small>Solde maximum de cette carte : {{ card.prepaid!.maxBalance | dh }}.</small>
+                      </label>
+                      <div class="actions">
+                        <button class="primary" [disabled]="busy()">Recharger</button>
+                        <button type="button" (click)="loading.set(null)">Annuler</button>
+                      </div>
+                    </form>
+                  } @else {
+                    <div class="actions">
+                      <button (click)="openCash(card)">Recharger en espèces</button>
+                      @if (card.prepaid!.level === 'ANONYME') {
+                        <button (click)="verify(card)" [disabled]="busy()">J’ai vérifié sa pièce d’identité</button>
+                      }
+                    </div>
+                  }
+                }
+              </article>
+            }
+          </div>
+
+          <form class="panel" [formGroup]="prepaid" (ngSubmit)="issuePrepaid(c)">
+            <h2>Vendre une carte prépayée</h2>
+            <label class="check">
+              <input type="checkbox" formControlName="identityVerified" /> J’ai contrôlé la pièce d’identité
+            </label>
+            <small class="muted">Sans contrôle, la carte est anonyme : 2 000 DH au maximum, et une seule par client.</small>
+            <button class="primary" [disabled]="busy()">Émettre la carte</button>
+          </form>
+
+          <form class="panel" [formGroup]="opening" (ngSubmit)="openAccount(c)">
+            <h2>Ouvrir un compte</h2>
+            <label>Dépôt de départ (DH) <input formControlName="deposit" inputmode="decimal" placeholder="1000,00" /></label>
+            <button class="primary" [disabled]="busy()">Ouvrir le compte</button>
+          </form>
+        } @else {
+          <p class="panel">Cherchez un client, ou créez-en un. Ses comptes et ses cartes s’afficheront ici.</p>
+        }
+      </section>
+    </div>
+
+    <ng-template #cardRow let-card>
+      <div class="row">
+        <span>{{ card.maskedPan }}{{ card.type === 'VIRTUELLE' ? ' (virtuelle)' : '' }}</span>
+        <span class="actions">
+          {{ cardStatus(card) }}
+          @if (card.status !== 'OPPOSEE' && card.status !== 'CLOTUREE') {
+            @if (opposing() === card.id) {
+              <button class="danger" (click)="oppose(card)" [disabled]="busy()">Confirmer, c’est définitif</button>
+              <button (click)="opposing.set('')">Annuler</button>
+            } @else {
+              <button class="danger" (click)="opposing.set(card.id)">Opposition</button>
+            }
+          }
+        </span>
+      </div>
+    </ng-template>
