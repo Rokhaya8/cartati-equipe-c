@@ -67,6 +67,13 @@
               }}{{ v.singleMerchant ? ', un seul commerçant' : '' }}.
             </p>
           }
+            <details class="wallet-settings">
+              <summary>Réglages de la carte</summary>
+              @if (card.prepaid) {
+                <app-prepaid-actions [card]="card" [accounts]="accounts()" (moved)="load()" />
+              }
+              <app-card-settings [card]="card" (changed)="replace($event)" />
+            </details>
           </article>
         } @empty {
           @if (loaded()) {
@@ -74,6 +81,9 @@
           }
         }
         </div>
+        @if (accounts().length) {
+          <app-virtual-card-form [accounts]="accounts()" (created)="add($event)" />
+        }
         @if (finishedCards().length) {
           <details>
             <summary>Cartes terminées ({{ finishedCards().length }})</summary>
