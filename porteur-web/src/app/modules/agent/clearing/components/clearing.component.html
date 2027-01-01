@@ -1,0 +1,53 @@
+    <h1>Rapprochement avec le switch</h1>
+    <p class="muted">
+      Chaque soir, le switch envoie la liste des débits et remboursements du jour. La banque la compare ligne par ligne
+      avec ses propres opérations. Un écart se règle avec le switch : aucun solde n’est corrigé automatiquement.
+    </p>
+    <form class="dates" [formGroup]="form" (ngSubmit)="search()">
+      <label>Fichier manquant ou refusé du <input type="date" formControlName="date" /></label>
+      <button [disabled]="form.invalid || busy()">Demander au switch</button>
+      <button type="button" (click)="load()" [disabled]="busy()">Actualiser</button>
+    </form>
+    @if (message()) {
+      <p class="message" role="status">{{ message() }}</p>
+    }
+    @if (error()) {
+      <p class="message bad" role="alert">{{ error() }}</p>
+    }
+
+    @for (file of files(); track file.fileId) {
+      <section class="panel file">
+        <div class="row head">
+          <h2>Journée du {{ file.clearingDate | date: 'dd/MM/yyyy' }}</h2>
+          <strong [class.no]="file.status === 'REJETE' || file.gaps.length > 0" [class.yes]="clean(file)">
+            {{ clean(file) ? 'Aucun écart' : file.gaps.length ? file.gaps.length + ' écart(s)' : status(file) }}
+          </strong>
+        </div>
+        @if (file.rejectionReason) {
+          <p>Motif : {{ file.rejectionReason }}. Demandez-le à nouveau au switch.</p>
+        }
+        @if (file.status === 'IMPORTE') {
+          <p class="muted">
+            {{ file.lineCount }} ligne(s), débits {{ file.capturesTotal ?? 0 | dh }}, remboursements
+            {{ file.refundsTotal ?? 0 | dh }}. Comparé à {{ file.comparedAt | date: 'HH:mm:ss' }}.
+          </p>
+          @for (gap of file.gaps; track gap.operationId) {
+            <div class="gap">
+              <strong>{{ gapText(gap.type) }}</strong>
+              <span>
+                Switch : {{ gap.switchAmount === undefined ? 'rien' : (gap.switchAmount | dh) }}. Banque :
+                {{ gap.issuerAmount === undefined ? 'rien' : (gap.issuerAmount | dh) }}.
+              </span>
+              <small class="muted">Transaction {{ gap.transactionId }}</small>
+            </div>
+          }
+          @if (file.gaps.length) {
+            <button (click)="compare(file)" [disabled]="busy()">Comparer à nouveau</button>
+          }
+        }
+      </section>
+    } @empty {
+      @if (loaded()) {
+        <p class="panel">Aucun fichier reçu. Le premier arrive à la prochaine clôture, à 23 h (temps universel).</p>
+      }
+    }
