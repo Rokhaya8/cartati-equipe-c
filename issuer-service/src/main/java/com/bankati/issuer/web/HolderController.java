@@ -24,11 +24,14 @@ import com.bankati.issuer.dto.AccountResponse;
 import com.bankati.issuer.dto.CardLimitsRequest;
 import com.bankati.issuer.dto.CardResponse;
 import com.bankati.issuer.dto.CardSecrets;
+import com.bankati.issuer.dto.ClosePrepaidRequest;
 import com.bankati.issuer.dto.OperationResponse;
+import com.bankati.issuer.dto.TransferResponse;
 import com.bankati.issuer.dto.VirtualCardRequest;
 import com.bankati.issuer.phone.SimulatedPhone;
 import com.bankati.issuer.service.AccountService;
 import com.bankati.issuer.service.CardService;
+import com.bankati.issuer.service.PrepaidService;
 import com.bankati.issuer.service.VirtualCardService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -47,13 +50,15 @@ public class HolderController {
 
     private final AccountService accountService;
     private final CardService cardService;
+    private final PrepaidService prepaidService;
     private final VirtualCardService virtualCardService;
     private final SimulatedPhone phone;
 
-    public HolderController(AccountService accountService, CardService cardService,
+    public HolderController(AccountService accountService, CardService cardService, PrepaidService prepaidService,
                             VirtualCardService virtualCardService, SimulatedPhone phone) {
         this.accountService = accountService;
         this.cardService = cardService;
+        this.prepaidService = prepaidService;
         this.virtualCardService = virtualCardService;
         this.phone = phone;
     }
@@ -106,6 +111,19 @@ public class HolderController {
     public CardResponse changeLimits(@AuthenticationPrincipal Jwt client, @PathVariable UUID cardId,
                                      @Valid @RequestBody CardLimitsRequest request) {
         return cardService.changeLimits(cardId, id(client), request);
+    }
+
+    @PostMapping("/prepaid-cards/{cardId}/close")
+    @Operation(summary = "Clôturer ma carte prépayée et récupérer son solde (définitif)")
+    public CardResponse closePrepaid(@AuthenticationPrincipal Jwt client, @PathVariable UUID cardId,
+                                     @Valid @RequestBody ClosePrepaidRequest request) {
+        return prepaidService.close(cardId, request, id(client));
+    }
+
+    @GetMapping("/transfers")
+    @Operation(summary = "Mes 20 dernières recharges et clôtures")
+    public List<TransferResponse> transfers(@AuthenticationPrincipal Jwt client) {
+        return prepaidService.transfers(id(client));
     }
 
     @PostMapping("/virtual-cards")

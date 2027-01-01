@@ -20,16 +20,17 @@ import com.bankati.issuer.dto.AccountResponse;
 import com.bankati.issuer.dto.CardResponse;
 import com.bankati.issuer.dto.IssueCardRequest;
 import com.bankati.issuer.dto.OpenAccountRequest;
+import com.bankati.issuer.dto.PrepaidCardRequest;
 import com.bankati.issuer.service.AccountService;
 import com.bankati.issuer.service.CardService;
+import com.bankati.issuer.service.PrepaidService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
 /**
- * Routes de l'agent de la banque. Les routes de la carte prépayée (émission, recharge, vérification d'identité)
- * sont ajoutées avec CFL-59 et CFL-60.
+ * Routes de l'agent de la banque. La recharge en espèces de la carte prépayée est ajoutée avec CFL-60.
  */
 @RestController
 @RequestMapping("/api/issuer/agent")
@@ -39,10 +40,13 @@ public class AgentController {
 
     private final AccountService accountService;
     private final CardService cardService;
+    private final PrepaidService prepaidService;
 
-    public AgentController(AccountService accountService, CardService cardService) {
+    public AgentController(AccountService accountService, CardService cardService,
+                           PrepaidService prepaidService) {
         this.accountService = accountService;
         this.cardService = cardService;
+        this.prepaidService = prepaidService;
     }
 
     @PostMapping("/accounts")
@@ -75,5 +79,18 @@ public class AgentController {
     @Operation(summary = "Mettre une carte en opposition (définitif)")
     public CardResponse oppose(@AuthenticationPrincipal Jwt agent, @PathVariable UUID cardId) {
         return cardService.opposeAsAgent(cardId, UUID.fromString(agent.getSubject()));
+    }
+
+    @PostMapping("/prepaid-cards")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Émettre une carte prépayée vide, anonyme ou vérifiée")
+    public CardResponse issuePrepaid(@AuthenticationPrincipal Jwt agent, @Valid @RequestBody PrepaidCardRequest request) {
+        return prepaidService.issue(request, UUID.fromString(agent.getSubject()), agent.getTokenValue());
+    }
+
+    @PostMapping("/prepaid-cards/{cardId}/verify")
+    @Operation(summary = "Pièce d'identité contrôlée : le solde maximum augmente")
+    public CardResponse verify(@AuthenticationPrincipal Jwt agent, @PathVariable UUID cardId) {
+        return prepaidService.verifyIdentity(cardId, UUID.fromString(agent.getSubject()));
     }
 }
