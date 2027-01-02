@@ -1,0 +1,13 @@
+# Prometheus local : lit toutes les 15 secondes les métriques des services de l'équipe C.
+# Les services tournent sur la machine (start-local.ps1), d'où host.docker.internal.
+# Sur le serveur commun, la cellule DevOps utilise ses propres adresses (noms des conteneurs).
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: banque-c
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets:
+          - host.docker.internal:8081   # user-service
+          - host.docker.internal:8082   # issuer-service

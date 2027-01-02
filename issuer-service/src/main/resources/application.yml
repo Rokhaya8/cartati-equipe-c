@@ -94,7 +94,17 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        # prometheus : lu par Prometheus seulement. La gateway ne transmet pas /actuator,
+        # et les ports des services ne doivent pas être ouverts sur Internet.
+        include: health,prometheus
+  metrics:
+    tags:
+      # Permet de séparer les services dans Grafana
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        # Nécessaire pour calculer les temps de réponse (p95) dans Grafana
+        http.server.requests: true
 
 logging:
   pattern:

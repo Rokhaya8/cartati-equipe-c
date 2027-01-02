@@ -1,0 +1,8 @@
+# Charge au démarrage les tableaux de bord du dossier docker/grafana/dashboards.
+apiVersion: 1
+providers:
+  - name: cartati
+    folder: CARTATI
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards
