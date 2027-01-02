@@ -1,4 +1,4 @@
-# Infrastructure locale uniquement (bases de données).
+# Infrastructure locale uniquement (base de données, Zipkin).
 # Les services se lancent avec Maven. Les ports n'écoutent que sur cette machine.
 name: cartati-emetteur
 
@@ -19,6 +19,12 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # CFL-75 : les traces des services arrivent ici. Interface : http://localhost:9411
+  zipkin:
+    image: openzipkin/zipkin:3
+    ports:
+      - "127.0.0.1:9411:9411"
 
 volumes:
   postgres-data:
