@@ -21,7 +21,7 @@
       "description": "",
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus"
+        "uid": "cartati-prometheus"
       },
       "gridPos": {
         "x": 0,
@@ -50,7 +50,7 @@
           "expr": "(sum(increase(cartati_authorizations_total{status=\"AUTORISEE\"}[1h]))) or vector(0)",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "cartati-prometheus"
           }
         }
       ]
@@ -62,7 +62,7 @@
       "description": "",
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus"
+        "uid": "cartati-prometheus"
       },
       "gridPos": {
         "x": 6,
@@ -91,7 +91,7 @@
           "expr": "(sum(increase(cartati_authorizations_total{status=\"REFUSEE\"}[1h]))) or vector(0)",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "cartati-prometheus"
           }
         }
       ]
@@ -103,7 +103,7 @@
       "description": "",
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus"
+        "uid": "cartati-prometheus"
       },
       "gridPos": {
         "x": 12,
@@ -132,7 +132,7 @@
           "expr": "(sum(increase(cartati_authorizations_total{status=\"REFUSEE\"}[1h])) / clamp_min(sum(increase(cartati_authorizations_total[1h])), 1)) or vector(0)",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "cartati-prometheus"
           }
         }
       ]
@@ -144,7 +144,7 @@
       "description": "Reversal après un timeout (CFL-56)",
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus"
+        "uid": "cartati-prometheus"
       },
       "gridPos": {
         "x": 18,
@@ -173,7 +173,7 @@
           "expr": "(sum(increase(http_server_requests_seconds_count{application=\"issuer-service\",uri=\"/internal/cancellations\"}[1h]))) or vector(0)",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "cartati-prometheus"
           }
         }
       ]
@@ -185,7 +185,7 @@
       "description": "Chaque paiement décidé par la banque, accepté ou refusé",
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus"
+        "uid": "cartati-prometheus"
       },
       "gridPos": {
         "x": 0,
@@ -215,7 +215,7 @@
           "legendFormat": "{{status}}",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "cartati-prometheus"
           }
         }
       ]
@@ -227,7 +227,7 @@
       "description": "Codes de refus communs : SOLDE_INSUFFISANT, OTP_INVALIDE, CARTE_BLOQUEE...",
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus"
+        "uid": "cartati-prometheus"
       },
       "gridPos": {
         "x": 12,
@@ -257,7 +257,7 @@
           "legendFormat": "{{refusal}}",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "cartati-prometheus"
           }
         }
       ]
@@ -269,7 +269,7 @@
       "description": "95 % des appels répondent plus vite que cette durée. Monte quand B rend la banque lente.",
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus"
+        "uid": "cartati-prometheus"
       },
       "gridPos": {
         "x": 0,
@@ -299,7 +299,7 @@
           "legendFormat": "{{uri}}",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "cartati-prometheus"
           }
         }
       ]
@@ -311,7 +311,7 @@
       "description": "Réponses 5xx : doit rester à zéro",
       "datasource": {
         "type": "prometheus",
-        "uid": "prometheus"
+        "uid": "cartati-prometheus"
       },
       "gridPos": {
         "x": 12,
@@ -341,7 +341,7 @@
           "legendFormat": "{{application}} {{uri}}",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "cartati-prometheus"
           }
         }
       ]
