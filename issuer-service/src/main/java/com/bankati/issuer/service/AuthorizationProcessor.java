@@ -8,9 +8,13 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
+import io.micrometer.core.instrument.Metrics;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bankati.issuer.crypto.CardCrypto;
@@ -20,6 +24,7 @@ import com.bankati.issuer.domain.Card;
 import com.bankati.issuer.domain.Money;
 import com.bankati.issuer.domain.PaymentAuthentication;
 import com.bankati.issuer.domain.RefusalCode;
+import com.bankati.issuer.domain.TransactionStatus;
 import com.bankati.issuer.dto.internal.AuthenticatedPayment;
 import com.bankati.issuer.dto.internal.AuthorizationRequest;
 import com.bankati.issuer.dto.internal.AuthorizationResponse;
@@ -39,6 +44,7 @@ import com.bankati.issuer.repository.PaymentAuthenticationRepository;
 public class AuthorizationProcessor {
 
     private static final Logger log = LoggerFactory.getLogger(AuthorizationProcessor.class);
+    static final String AUTHORIZATIONS_METRIC = "cartati.authorizations";
     private static final String CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     private final AuthorizationRepository authorizations;
@@ -94,7 +100,28 @@ public class AuthorizationProcessor {
         authorizations.save(authorization);
         log.info("Décision {} code={} carte={} montant={}", authorization.getStatus(), refusal,
                 authorization.getMaskedPan(), amount);
+        countDecision(authorization.getStatus(), refusal);
         return AuthorizationResponse.of(authorization);
+    }
+
+    /**
+     * Compte les décisions pour Grafana (métrique cartati_authorizations_total), seulement une fois la transaction
+     * validée : une décision annulée par la base n'est pas comptée, et une réponse rejouée non plus.
+     */
+    private static void countDecision(TransactionStatus status, RefusalCode refusal) {
+        Runnable count = () -> Metrics.counter(AUTHORIZATIONS_METRIC,
+                "status", status.name(),
+                "refusal", refusal == null ? "AUCUN" : refusal.name()).increment();
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    count.run();
+                }
+            });
+        } else {
+            count.run();
+        }
     }
 
     /** Appelé quand deux demandes identiques sont arrivées en même temps et que l'autre a gagné. */
