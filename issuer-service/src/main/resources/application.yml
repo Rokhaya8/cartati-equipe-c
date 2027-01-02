@@ -79,6 +79,18 @@ bankati:
 management:
   tracing:
     enabled: ${TRACING_ENABLED:false}
+    sampling:
+      # 1.0 = toutes les requêtes sont tracées (en production, on n'en garderait qu'une partie)
+      probability: ${TRACING_SAMPLING:1.0}
+  observations:
+    enable:
+      # Le contrôle des fichiers de compensation tourne chaque seconde : sans ça, il noierait
+      # les vrais paiements dans Zipkin. Les paiements, eux, restent tracés.
+      "[tasks.scheduled]": false
+  zipkin:
+    tracing:
+      # Adresse de Zipkin : sur le serveur commun, elle est donnée par le .env du serveur
+      endpoint: ${ZIPKIN_URL:http://localhost:9411/api/v2/spans}
   endpoints:
     web:
       exposure:
